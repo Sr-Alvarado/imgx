@@ -13,6 +13,7 @@ import { setLoggerOptions, success, error, warning, verbose, info } from '../uti
 import { resolvePath, fileExists } from '../utils/paths.js'
 import { NoTTYError, StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
+import { parseSetString } from '../utils/set-parser.js'
 
 const STDIN_TIMEOUT_MS = 5000
 const MAX_RESOLUTION = 4096
@@ -179,7 +180,7 @@ export default defineCommand({
         rawData = JSON.parse(stdinData)
       }
 
-      const setArgs = args.set ? args.set.split(',').map((s: string) => s.trim()).filter(Boolean) : undefined
+      const setArgs = args.set ? parseSetString(args.set) : undefined
 
       if (!rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
