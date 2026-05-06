@@ -1,9 +1,10 @@
 import { cosmiconfig } from 'cosmiconfig'
+import { globalTemplatesDir, globalFontsDir } from './xdg.js'
 import type { ProjectConfig } from '../types/index.js'
 
 const defaults: ProjectConfig = {
-  templates: './templates',
-  fonts: './fonts',
+  templates: globalTemplatesDir,
+  fonts: globalFontsDir,
   output: './output',
   defaultFormat: 'png',
   defaultWidth: 1200,

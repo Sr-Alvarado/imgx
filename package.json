@@ -11,7 +11,9 @@
   },
   "files": [
     "dist",
-    "fonts"
+    "fonts",
+    "templates",
+    "TEMPLATE_GUIDE.md"
   ],
   "scripts": {
     "build": "tsup",

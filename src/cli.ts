@@ -2,6 +2,7 @@
 
 import { defineCommand, runMain } from 'citty'
 import pc from 'picocolors'
+import { bootstrap } from './core/bootstrap.js'
 
 process.on('SIGINT', () => {
   console.log('')
@@ -10,7 +11,6 @@ process.on('SIGINT', () => {
 })
 
 process.on('SIGTERM', () => {
-  console.log('')
   console.log(pc.yellow('Terminated'))
   process.exit(143)
 })
@@ -30,4 +30,5 @@ const main = defineCommand({
   },
 })
 
-runMain(main)
+await bootstrap()
+await runMain(main)
