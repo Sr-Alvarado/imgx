@@ -8,5 +8,5 @@ export default defineConfig({
   dts: false,
   splitting: false,
   sourcemap: true,
-  external: ['react'],
+  external: ['react', 'sharp', '@resvg/resvg-js'],
 })
