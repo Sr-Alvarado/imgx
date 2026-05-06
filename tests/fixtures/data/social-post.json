@@ -1,0 +1,19 @@
+{
+  "avatar": "https://picsum.photos/200",
+  "name": "Alex Developer",
+  "handle": "alexdev",
+  "verified": true,
+  "text": "Just shipped a new feature! Working with satori for image generation has been a game changer. Clean API, fast rendering, and perfect for social media screenshots.",
+  "mediaImage": "https://picsum.photos/800/400",
+  "date": "2:45 PM · May 6, 2026",
+  "replyingTo": "reactjs",
+  "quoteAvatar": "https://picsum.photos/200?random=2",
+  "quoteName": "React",
+  "quoteHandle": "reactjs",
+  "quoteText": "The latest React 20 beta is now available with groundbreaking performance improvements.",
+  "quoteVerified": true,
+  "darkMode": true,
+  "platformLogo": "https://upload.wikimedia.org/wikipedia/commons/c/ce/X_logo_2023.svg",
+  "watermark": "https://upload.wikimedia.org/wikipedia/commons/c/ce/X_logo_2023.svg",
+  "bgColor": "#1e1b4b"
+}
