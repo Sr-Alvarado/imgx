@@ -19,6 +19,7 @@ export const schema = z.object({
   watermark: z.string().optional().describe('Watermark image URL or path'),
   watermarkHeight: z.number().optional().default(64).describe('Watermark height in pixels'),
   bgColor: z.string().optional().describe('Background color (hex)'),
+  bgGradient: z.string().optional().describe('CSS gradient for background'),
 })
 
 export const config = {
@@ -238,6 +239,7 @@ export default function SocialPost({
   watermark,
   watermarkHeight,
   bgColor,
+  bgGradient,
 }: {
   avatar: string
   name: string
@@ -257,9 +259,12 @@ export default function SocialPost({
   watermark?: string
   watermarkHeight?: number
   bgColor?: string
+  bgGradient?: string
 }) {
   const t = theme(darkMode)
-  const background = bgColor ?? (darkMode ? '#0f172a' : '#f1f5f9')
+  const background = bgGradient
+    ? { backgroundImage: bgGradient }
+    : { backgroundColor: bgColor ?? (darkMode ? '#0f172a' : '#f1f5f9') }
 
   const cardChildren: any[] = [
     {
@@ -410,12 +415,11 @@ export default function SocialPost({
           display: 'flex',
           flexDirection: 'column',
           width: '100%',
-          maxWidth: '680px',
-          margin: '40px',
+          margin: '24px',
           backgroundColor: t.cardBg,
           borderRadius: '24px',
           border: `1px solid ${t.cardBorder}`,
-          padding: '28px',
+          padding: '32px',
         },
         children: cardChildren,
       },
@@ -458,7 +462,7 @@ export default function SocialPost({
         justifyContent: 'center',
         width: '100%',
         height: '100%',
-        backgroundColor: background,
+        ...background,
         fontFamily: 'Inter-Regular',
       },
       children: rootChildren,
