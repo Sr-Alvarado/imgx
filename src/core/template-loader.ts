@@ -1,9 +1,11 @@
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { readdir } from 'node:fs/promises'
-import { pathToFileURL } from 'node:url'
+import { createJiti } from 'jiti'
 import { fileExists } from '../utils/paths.js'
 import { TemplateNotFoundError, TemplateInvalidError } from '../utils/errors.js'
 import type { Template } from '../types/index.js'
+
+const jiti = createJiti(import.meta.url)
 
 export async function loadTemplate(
   name: string,
@@ -15,8 +17,7 @@ export async function loadTemplate(
     throw new TemplateNotFoundError(name, templatesDir)
   }
 
-  const fileUrl = pathToFileURL(filePath).href
-  const mod = await import(fileUrl)
+  const mod = await jiti.import(filePath)
 
   const missing: string[] = []
   if (!mod.schema) missing.push('schema')

@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { fileExists } from '../utils/paths.js'
 import { FontNotFoundError } from '../utils/errors.js'
 import type { FontDefinition } from '../types/index.js'
 
-const EMBEDDED_FONTS_DIR = join(import.meta.dirname, '../../fonts')
+const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const EMBEDDED_FONTS_DIR = join(pkgRoot, 'fonts')
 
 export async function loadFonts(
   fontNames: string[],
