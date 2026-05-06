@@ -415,6 +415,7 @@ export default function SocialPost({
           display: 'flex',
           flexDirection: 'column',
           width: '100%',
+          maxWidth: '94%',
           margin: '24px',
           backgroundColor: t.cardBg,
           borderRadius: '24px',
