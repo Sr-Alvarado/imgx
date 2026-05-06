@@ -314,6 +314,7 @@ export default function SocialPost({
         lineHeight: 1.4,
         marginTop: '14px',
         wordBreak: 'break-word',
+        whiteSpace: 'pre-line',
       },
       children: text,
     },
