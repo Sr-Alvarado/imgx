@@ -15,6 +15,10 @@ function parseSetArgs(setArgs: string[]): Record<string, string> {
   return result
 }
 
+function unescapeString(value: string): string {
+  return value.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\')
+}
+
 function inferType(value: string): unknown {
   if (value === 'true') return true
   if (value === 'false') return false
@@ -22,7 +26,7 @@ function inferType(value: string): unknown {
   if (value === 'undefined') return undefined
   const num = Number(value)
   if (!isNaN(num) && value.trim() !== '') return num
-  return value
+  return unescapeString(value)
 }
 
 export async function validateData(
