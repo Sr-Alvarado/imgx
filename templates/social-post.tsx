@@ -32,31 +32,35 @@ export const config = {
   scale: 2,
 }
 
-function lucideIcon(type: 'reply' | 'retweet' | 'heart' | 'share', color: string) {
-  const paths: Record<string, string> = {
+function lucideIcon(type: string, color: string, size: number = 20) {
+  const paths: Record<string, string | string[]> = {
     reply: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
     retweet: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
     heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
     share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
+    verified: [
+      'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z',
+      'M9 12l2 2 4-4',
+    ],
   }
+
+  const pathData = paths[type]
+  const children = Array.isArray(pathData)
+    ? pathData.map(d => ({ type: 'path', props: { d } }))
+    : [{ type: 'path', props: { d: pathData } }]
 
   return {
     type: 'svg',
     props: {
-      width: 20,
-      height: 20,
+      width: size,
+      height: size,
       viewBox: '0 0 24 24',
       fill: 'none',
       stroke: color,
       strokeWidth: 2,
       strokeLinecap: 'round',
       strokeLinejoin: 'round',
-      children: [
-        {
-          type: 'path',
-          props: { d: paths[type] },
-        },
-      ],
+      children,
     },
   }
 }
@@ -139,16 +143,7 @@ function AvatarRow({
                       },
                     },
                     verified
-                      ? {
-                          type: 'span',
-                          props: {
-                            style: {
-                              fontSize: compact ? '12px' : '14px',
-                              color: t.verified,
-                            },
-                            children: '✓',
-                          },
-                        }
+                      ? lucideIcon('verified', t.verified, compact ? 16 : 18)
                       : null,
                   ].filter(Boolean),
                 },
@@ -266,31 +261,7 @@ export default function SocialPost({
     ? { backgroundImage: bgGradient }
     : { backgroundColor: bgColor ?? (darkMode ? '#0f172a' : '#f1f5f9') }
 
-  const cardChildren: any[] = [
-    {
-      type: 'div',
-      props: {
-        style: {
-          display: 'flex',
-          justifyContent: 'flex-end',
-          marginBottom: '8px',
-        },
-        children: [
-          {
-            type: 'img',
-            props: {
-              src: platformLogo,
-              style: {
-                width: '28px',
-                height: '28px',
-                opacity: 0.6,
-              },
-            },
-          },
-        ],
-      },
-    },
-  ]
+  const cardChildren: any[] = []
 
   if (replyingTo) {
     cardChildren.push({
@@ -307,7 +278,30 @@ export default function SocialPost({
     })
   }
 
-  cardChildren.push(AvatarRow({ avatar, name, handle, verified, dark: darkMode }))
+  cardChildren.push({
+    type: 'div',
+    props: {
+      style: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      },
+      children: [
+        AvatarRow({ avatar, name, handle, verified, dark: darkMode }),
+        {
+          type: 'img',
+          props: {
+            src: platformLogo,
+            style: {
+              width: '28px',
+              height: '28px',
+              opacity: 0.6,
+            },
+          },
+        },
+      ],
+    },
+  })
 
   cardChildren.push({
     type: 'p',
