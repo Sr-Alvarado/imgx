@@ -51,7 +51,7 @@ export interface ProjectConfig {
 export interface FontDefinition {
   name: string
   data: ArrayBuffer
-  weight?: number
+  weight?: import('satori').FontWeight
   style?: 'normal' | 'italic'
 }
 
