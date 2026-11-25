@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import sharp from 'sharp'
 import { fileExists, resolvePath } from '../utils/paths.js'
 import { ImageNotFoundError, ImageCorruptError } from '../utils/errors.js'
@@ -44,13 +46,21 @@ async function fetchImage(url: string): Promise<Buffer> {
 async function processSingleImage(
   value: string,
   cwd: string,
+  fieldName = '',
 ): Promise<string> {
   let buffer: Buffer
 
   if (isUrl(value)) {
     buffer = await fetchImage(value)
   } else {
-    const fullPath = resolvePath(cwd, value)
+    let fullPath = resolvePath(cwd, value)
+    const isBackgroundField = ['bgimage', 'backgroundimage'].includes(fieldName.toLowerCase())
+
+    if (!(await fileExists(fullPath)) && isBackgroundField) {
+      const backgroundPath = join(homedir(), '.config', 'imgx', 'backgrounds', value)
+      if (await fileExists(backgroundPath)) fullPath = backgroundPath
+    }
+
     if (!(await fileExists(fullPath))) {
       throw new ImageNotFoundError(value)
     }
@@ -96,7 +106,7 @@ export async function processImages(
     if (!isImageField(key)) continue
     const value = result[key]
     if (typeof value !== 'string') continue
-    result[key] = await processSingleImage(value, cwd)
+    result[key] = await processSingleImage(value, cwd, key)
   }
 
   return result
