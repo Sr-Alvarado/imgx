@@ -57,27 +57,30 @@ async function processSingleImage(
     buffer = await readFile(fullPath)
   }
 
+  let format: string
   try {
     const metadata = await sharp(buffer).metadata()
+    format = metadata.format ?? 'png'
 
-    if (!SUPPORTED_FORMATS.includes(metadata.format ?? '')) {
-      if (CONVERT_FORMATS.includes(metadata.format ?? '')) {
-        buffer = await sharp(buffer).png().toBuffer()
-      }
+    if (!SUPPORTED_FORMATS.includes(format) && CONVERT_FORMATS.includes(format)) {
+      const result = await sharp(buffer).png().toBuffer({ resolveWithObject: true })
+      buffer = result.data
+      format = result.info.format
     }
 
     if (buffer.length > MAX_SIZE_BYTES) {
       warning(`Image ${value} is ${(buffer.length / 1024 / 1024).toFixed(1)}MB, resizing...`)
-      buffer = await sharp(buffer).resize(2000, 2000, { fit: 'inside' }).toBuffer()
+      const result = await sharp(buffer).resize(2000, 2000, { fit: 'inside' }).toBuffer({ resolveWithObject: true })
+      buffer = result.data
+      format = result.info.format
     }
   } catch (err: any) {
     if (err.code === 'IMAGE_NOT_FOUND') throw err
     throw new ImageCorruptError(value)
   }
 
-  const metadata = await sharp(buffer).metadata()
   const base64 = buffer.toString('base64')
-  const mime = getMimeType(metadata.format ?? 'png')
+  const mime = getMimeType(format)
   return `data:${mime};base64,${base64}`
 }
 
