@@ -17,7 +17,7 @@ export async function loadTemplate(
     throw new TemplateNotFoundError(name, templatesDir)
   }
 
-  const mod = await jiti.import(filePath)
+  const mod = await jiti.import<Pick<Template, 'schema' | 'config'> & { default: Template['Component'] }>(filePath)
 
   const missing: string[] = []
   if (!mod.schema) missing.push('schema')
