@@ -1,6 +1,6 @@
 import { defineCommand } from 'citty'
-import { resolve } from 'node:path'
-import { readFile } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
+import { z } from 'zod'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
 import { loadTemplate } from '../core/template-loader.js'
@@ -10,14 +10,18 @@ import { processImages } from '../core/image-processor.js'
 import { render } from '../core/renderer.js'
 import { writeOutput } from '../core/output-writer.js'
 import { setLoggerOptions, success, error, warning, verbose, info } from '../utils/logger.js'
-import { resolvePath, fileExists } from '../utils/paths.js'
-import { NoTTYError, StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
+import { resolvePath } from '../utils/paths.js'
+import { StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
 import { parseSetString } from '../utils/set-parser.js'
 
 const STDIN_TIMEOUT_MS = 5000
 const MAX_RESOLUTION = 4096
 const MIN_RESOLUTION = 200
+const batchEntry = z.object({
+  data: z.record(z.string(), z.unknown()),
+  output: z.string().trim().min(1),
+})
 
 async function readStdin(): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -69,6 +73,10 @@ export default defineCommand({
       type: 'string',
       alias: 'd',
       description: 'Path to JSON data file',
+    },
+    batch: {
+      type: 'string',
+      description: 'Path to a batch file, one JSON object per line: {"data":{...},"output":"path.png"}',
     },
     output: {
       type: 'string',
@@ -134,6 +142,10 @@ export default defineCommand({
       let templateName = args.template
       let rawData: Record<string, unknown> | undefined
 
+      if (args.batch !== undefined && (!args.batch || !templateName || args.data || args.output || args.interactive || args.preview)) {
+        throw new Error('--batch requires a file and a template and cannot be combined with --data, --output, --interactive or --preview')
+      }
+
       if (!templateName) {
         if (args.interactive || !process.stdin.isTTY) {
           const { interactiveRender } = await import('./interactive.js')
@@ -174,7 +186,7 @@ export default defineCommand({
         verbose(`Reading data from: ${dataPath}`)
         const content = await readFile(dataPath, 'utf-8')
         rawData = JSON.parse(content)
-      } else if (!process.stdin.isTTY && !rawData && !args.set) {
+      } else if (!args.batch && !process.stdin.isTTY && !rawData && !args.set) {
         verbose('Reading from stdin...')
         const stdinData = await readStdin()
         rawData = JSON.parse(stdinData)
@@ -182,87 +194,111 @@ export default defineCommand({
 
       const setArgs = args.set ? parseSetString(args.set) : undefined
 
-      if (!rawData && !setArgs && process.stdin.isTTY) {
+      if (!args.batch && !rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
         const { interactiveFillTemplate } = await import('./interactive.js')
         rawData = await interactiveFillTemplate(template)
       }
 
-      const validatedData = await validateData(template.schema, rawData ?? {}, setArgs)
-      verbose('Data validated')
-
-      const fonts = await loadFonts(template.config.fonts, resolvePath(cwd, config.fonts))
-      verbose(`Loaded ${fonts.length} font(s)`)
-
-      const processedData = await processImages(validatedData, template.schema, cwd)
-      verbose('Images processed')
-
       const format = (args.format as 'png' | 'svg' | 'jpg' | 'webp') ?? config.defaultFormat
-      const outputPath = args.output
-        ? resolvePath(cwd, args.output)
-        : resolvePath(cwd, `${config.output}/${templateName}.${format}`)
+      let fonts: Awaited<ReturnType<typeof loadFonts>>
 
-      if (args.dryRun) {
+      const renderEntry = async (data: Record<string, unknown>, output: string) => {
+        const validatedData = await validateData(template.schema, data, setArgs)
+        verbose('Data validated')
+
+        if (!fonts) {
+          fonts = await loadFonts(template.config.fonts, resolvePath(cwd, config.fonts))
+          verbose(`Loaded ${fonts.length} font(s)`)
+        }
+
+        const processedData = await processImages(validatedData, template.schema, cwd)
+        verbose('Images processed')
+        const outputPath = resolvePath(cwd, output)
+
+        if (args.dryRun) {
+          if (args.json) {
+            console.log(JSON.stringify({
+              template: templateName,
+              data: processedData,
+              resolution: { width: template.config.width, height: template.config.height },
+              format,
+              output: outputPath,
+            }, null, args.batch ? undefined : 2))
+          } else {
+            console.log(`Template: ${templateName}`)
+            console.log(`Resolution: ${template.config.width}x${template.config.height}`)
+            console.log(`Format: ${format}`)
+            console.log(`Output: ${outputPath}`)
+            console.log(`Data:`)
+            for (const [key, value] of Object.entries(processedData)) {
+              const display = typeof value === 'string' && value.startsWith('data:')
+                ? '<base64 image>'
+                : JSON.stringify(value)
+              console.log(`  ${key}: ${display}`)
+            }
+            info('Ready to generate (remove --dry-run)')
+          }
+          return
+        }
+
+        const start = performance.now()
+        verbose('Rendering...')
+
+        const buffer = await render({
+          Component: template.Component,
+          data: processedData,
+          width: template.config.width,
+          height: template.config.height,
+          fonts,
+          format,
+          trim: template.config.trim,
+          scale: template.config.scale,
+        })
+
+        verbose(`Render complete (${(performance.now() - start).toFixed(0)}ms)`)
+
+        const result = await writeOutput(buffer, outputPath, {
+          noOverwrite: args.noOverwrite,
+          preview: args.preview,
+        })
+
+        const duration = Math.round(performance.now() - start)
+
         if (args.json) {
           console.log(JSON.stringify({
+            success: true,
             template: templateName,
-            data: processedData,
-            resolution: { width: template.config.width, height: template.config.height },
+            output: result.path,
             format,
-            output: outputPath,
-          }, null, 2))
+            resolution: { width: template.config.width, height: template.config.height },
+            size: result.size,
+            duration,
+          }))
         } else {
-          console.log(`Template: ${templateName}`)
-          console.log(`Resolution: ${template.config.width}x${template.config.height}`)
-          console.log(`Format: ${format}`)
-          console.log(`Output: ${outputPath}`)
-          console.log(`Data:`)
-          for (const [key, value] of Object.entries(processedData)) {
-            const display = typeof value === 'string' && value.startsWith('data:')
-              ? '<base64 image>'
-              : JSON.stringify(value)
-            console.log(`  ${key}: ${display}`)
-          }
-          info('Ready to generate (remove --dry-run)')
+          success(`Image generated → ${result.path} (${duration}ms)`)
         }
+      }
+
+      if (!args.batch) {
+        await renderEntry(rawData ?? {}, args.output || `${config.output}/${templateName}.${format}`)
         return
       }
 
-      const start = performance.now()
-      verbose('Rendering...')
-
-      const buffer = await render({
-        Component: template.Component,
-        data: processedData,
-        width: template.config.width,
-        height: template.config.height,
-        fonts,
-        format,
-        trim: template.config.trim,
-        scale: template.config.scale,
-      })
-
-      verbose(`Render complete (${(performance.now() - start).toFixed(0)}ms)`)
-
-      const result = await writeOutput(buffer, outputPath, {
-        noOverwrite: args.noOverwrite,
-        preview: args.preview,
-      })
-
-      const duration = Math.round(performance.now() - start)
-
-      if (args.json) {
-        console.log(JSON.stringify({
-          success: true,
-          template: templateName,
-          output: result.path,
-          format,
-          resolution: { width: template.config.width, height: template.config.height },
-          size: result.size,
-          duration,
-        }))
-      } else {
-        success(`Image generated → ${result.path} (${duration}ms)`)
+      const file = await open(resolvePath(cwd, args.batch))
+      let lineNumber = 0
+      try {
+        for await (const line of file.readLines()) {
+          lineNumber++
+          if (!line.trim()) continue
+          const { data, output } = batchEntry.parse(JSON.parse(line))
+          await renderEntry(data, output)
+        }
+      } catch (err) {
+        if (err instanceof Error) err.message = `${args.batch}:${lineNumber}: ${err.message}`
+        throw err
+      } finally {
+        await file.close()
       }
     } catch (err: any) {
       if (args.json) {
