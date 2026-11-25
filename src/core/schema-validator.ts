@@ -47,8 +47,7 @@ export async function validateData(
   const result = strictSchema.safeParse(data)
 
   if (!result.success) {
-    const issues = result.error.issues ?? result.error.errors ?? []
-    const errors = issues.map(e => ({
+    const errors = result.error.issues.map(e => ({
       path: e.path.join('.'),
       message: e.message,
     }))
