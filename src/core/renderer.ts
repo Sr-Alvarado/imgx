@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import type { FontDefinition, OutputFormat } from '../types/index.js'
 import { inlineSvgImages } from './svg-inline.js'
 import { svgToPdf } from './pdf-output.js'
+import { fitText } from './text-fit.js'
 import { warning } from '../utils/logger.js'
 
 interface RenderInput {
@@ -15,22 +16,24 @@ interface RenderInput {
   format: OutputFormat
   trim?: boolean
   scale?: number
+  fit: string[]
 }
 
 export async function render(input: RenderInput): Promise<Buffer> {
   const { Component, data, width, height, fonts, format } = input
 
-  const element = Component(data)
+  const satoriFonts = fonts.map(f => ({
+    name: f.name,
+    data: f.data,
+    weight: f.weight ?? 400,
+    style: f.style ?? 'normal',
+  }))
+  const element = input.fit.length ? await fitText(Component(data), input.fit, satoriFonts) : Component(data)
 
   const svg = await satori(element, {
     width,
     height,
-    fonts: fonts.map(f => ({
-      name: f.name,
-      data: f.data,
-      weight: f.weight ?? 400,
-      style: f.style ?? 'normal',
-    })),
+    fonts: satoriFonts,
   })
 
   const inlinedSvg = inlineSvgImages(svg)

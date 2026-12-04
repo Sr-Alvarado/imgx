@@ -525,6 +525,12 @@ imgx render certificate -s nombre="Ana Torres" -s FECHA="4 de diciembre" -o ana.
 imgx render certificate -s nombre="Ana Torres" -s FECHA="4 de diciembre" -s image1=logo.svg
 ```
 
+A value longer than its Canva text box wraps onto more lines. `--fit <variable>` keeps it in the box instead: the font of that text box shrinks only as much as needed for the value to fit the box's size in Canva; values that already fit keep the original size. Repeat it or separate variables with commas; it also applies to every line of a `--batch`.
+
+```bash
+imgx render certificate -s nombre="Angela Yodalis Cusquisiban Cabrera" -s FECHA="4 de diciembre" --fit nombre
+```
+
 ## CLI Usage
 
 ```bash

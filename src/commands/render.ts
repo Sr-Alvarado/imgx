@@ -95,6 +95,10 @@ export default defineCommand({
       alias: 's',
       description: 'Override data field (key=value). Repeatable, also accepts comma-separated',
     },
+    fit: {
+      type: 'string',
+      description: 'Shrink the text box of a Canva variable to fit its space instead of adding lines. Repeatable, also accepts comma-separated',
+    },
     helpFields: {
       type: 'boolean',
       description: 'Show template fields and exit',
@@ -194,13 +198,16 @@ export default defineCommand({
         rawData = JSON.parse(stdinData)
       }
 
-      const setValues = parseArgs({
+      const { set: setValues, fit: fitValues } = parseArgs({
         args: rawArgs,
-        options: { set: { type: 'string', short: 's', multiple: true } },
+        options: { set: { type: 'string', short: 's', multiple: true }, fit: { type: 'string', multiple: true } },
         strict: false,
         allowPositionals: true,
-      }).values.set as string[] | undefined
+      }).values as { set?: string[]; fit?: string[] }
       const setArgs = setValues?.flatMap(parseSetString)
+      const fit = fitValues?.flatMap(value => value.split(',')) ?? []
+      const unknownFit = fit.find(variable => !(variable in template.schema.shape))
+      if (unknownFit) throw new Error(`Unknown --fit variable "${unknownFit}": use one of ${Object.keys(template.schema.shape).join(', ')}`)
 
       if (!args.batch && !rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
@@ -268,6 +275,7 @@ export default defineCommand({
           format,
           trim: template.config.trim,
           scale: template.config.scale,
+          fit,
         })
 
         verbose(`Render complete (${(performance.now() - start).toFixed(0)}ms)`)

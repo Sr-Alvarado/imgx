@@ -105,7 +105,7 @@ export function canvaPage(design: CanvaDesign, page: any) {
         text.variables.forEach(variable => variables.add(variable))
         return {
           type: 'div',
-          props: { style: { ...box, display: 'flex', flexDirection: 'column', justifyContent: 'center' }, children: text.paragraphs },
+          props: { variables: text.variables, style: { ...box, display: 'flex', flexDirection: 'column', justifyContent: 'center' }, children: text.paragraphs },
         }
       }
       default:
