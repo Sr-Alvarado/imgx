@@ -26,6 +26,7 @@ const main = defineCommand({
     list: () => import('./commands/list.js').then(m => m.default),
     info: () => import('./commands/info.js').then(m => m.default),
     validate: () => import('./commands/validate.js').then(m => m.default),
+    canva: () => import('./commands/canva.js').then(m => m.default),
     completion: () => import('./commands/completion.js').then(m => m.default),
   },
 })

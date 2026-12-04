@@ -1,9 +1,10 @@
 import { resolve } from 'node:path'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { createJiti } from 'jiti'
 import { fileExists } from '../utils/paths.js'
 import { TemplateNotFoundError, TemplateInvalidError } from '../utils/errors.js'
 import type { Template } from '../types/index.js'
+import { canvaTemplate, CANVA_TEMPLATE_EXTENSION } from './canva-template.js'
 
 const jiti = createJiti(import.meta.url)
 
@@ -12,8 +13,10 @@ export async function loadTemplate(
   templatesDir: string,
 ): Promise<Template> {
   const filePath = resolve(templatesDir, `${name}.tsx`)
+  const canvaPath = resolve(templatesDir, `${name}${CANVA_TEMPLATE_EXTENSION}`)
 
   if (!(await fileExists(filePath))) {
+    if (await fileExists(canvaPath)) return canvaTemplate(JSON.parse(await readFile(canvaPath, 'utf8')))
     throw new TemplateNotFoundError(name, templatesDir)
   }
 
@@ -43,8 +46,9 @@ export async function listTemplates(
   const resolvedDir = resolve(templatesDir)
   const files = await readdir(resolvedDir)
   for (const file of files) {
-    if (!file.endsWith('.tsx')) continue
-    const name = file.replace('.tsx', '')
+    const extension = ['.tsx', CANVA_TEMPLATE_EXTENSION].find(candidate => file.endsWith(candidate))
+    if (!extension) continue
+    const name = file.slice(0, -extension.length)
     try {
       const t = await loadTemplate(name, resolvedDir)
       templates.push({ name, description: t.config.description })

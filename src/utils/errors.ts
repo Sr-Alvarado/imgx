@@ -84,3 +84,31 @@ export class StdinTimeoutError extends Error {
     super('Timeout waiting for stdin data (5s)')
   }
 }
+
+export class CanvaPageUnreadableError extends Error {
+  code = 'CANVA_PAGE_UNREADABLE'
+  constructor() {
+    super('No Canva design found: the link must be shared so anyone with it can view or edit')
+  }
+}
+
+export class CanvaUnsupportedError extends Error {
+  code = 'CANVA_UNSUPPORTED'
+  constructor(feature: string) {
+    super(`Canva ${feature} is not supported yet`)
+  }
+}
+
+export class CanvaDownloadError extends Error {
+  code = 'CANVA_DOWNLOAD_FAILED'
+  constructor(url: string, status: number) {
+    super(`Canva asset download failed (${status}): ${url}`)
+  }
+}
+
+export class CanvaPageNotFoundError extends Error {
+  code = 'CANVA_PAGE_NOT_FOUND'
+  constructor(page: string, pageCount: number) {
+    super(`Page "${page}" not found: the design has pages 1 to ${pageCount}`)
+  }
+}

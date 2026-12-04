@@ -73,9 +73,9 @@ export default function Component(data: Record<string, any>) {
       },
       children: [
         {
-          type: 'h1',
+          type: 'div',
           props: {
-            style: { fontSize: 48, fontWeight: 'bold', fontFamily: 'Inter-Bold' },
+            style: { fontSize: 48, fontFamily: 'Inter-Bold' },
             children: data.title,
           },
         },
@@ -167,9 +167,11 @@ The `default` export receives validated data and returns a Satori element tree.
 
 ### Critical Rules
 
+Satori lays out the tree like a browser: the CSS defaults and the browser's default styles of each tag apply.
+
 1. **NOT React.** Return plain JS objects.
 
-2. **`display: 'flex'` is REQUIRED** on any `div` with more than one child. Satori crashes without it.
+2. **A `div` is `display: block`.** Set `display: 'flex'` (or `'grid'`) on every container that lays out its children in a row, a column or a grid.
 
    ```tsx
    {
@@ -181,22 +183,21 @@ The `default` export receives validated data and returns a Satori element tree.
    }
    ```
 
-3. **Filter null children.** Conditional rendering must remove `null`/`undefined`:
+3. **Sizes exclude padding and border** (`box-sizing: content-box`). An element with `width: '100%'` and padding is wider than its parent. Add `boxSizing: 'border-box'` to any element that sets a size and has padding or border:
 
    ```tsx
-   children: [
-     data.verified ? badgeElement : null,
-     data.text ? textElement : null,
-   ].filter(Boolean),
+   style: { width: '100%', padding: 60, boxSizing: 'border-box' }
    ```
 
-   Satori crashes on `null` children.
+4. **Tags keep the browser's default styles.** `h1`–`h6`, `p`, `ul`, `ol`, `blockquote` and `pre` bring margins, `h1`–`h6`, `b` and `strong` bring bold, `em` and `i` bring italics. Use `div` and `span` and declare every margin explicitly.
 
-4. **`whiteSpace: 'pre-line'`** for text with newlines. By default Satori collapses whitespace.
+5. **Pick the weight with the font, not with `fontWeight`.** Each font in `config.fonts` is loaded as weight 400 under its own name. `fontFamily: 'Inter-Bold'` draws Inter Bold; adding `fontWeight: 'bold'` (or a bold tag) makes Satori synthesize bold on top of it.
+
+6. **`whiteSpace: 'pre-line'`** for text with newlines. By default whitespace collapses, like in a browser.
 
    ```tsx
    {
-     type: 'p',
+     type: 'div',
      props: {
        style: { whiteSpace: 'pre-line' },
        children: data.text,  // "Line 1\n\nLine 2" renders correctly
@@ -204,7 +205,7 @@ The `default` export receives validated data and returns a Satori element tree.
    }
    ```
 
-5. **Images use `data:` URIs.** The CLI auto-converts paths/URLs. Just reference the field:
+7. **Images use `data:` URIs.** The CLI auto-converts paths/URLs. Just reference the field:
 
    ```tsx
    {
@@ -218,44 +219,38 @@ The `default` export receives validated data and returns a Satori element tree.
    }
    ```
 
-6. **No `import.meta.url` in templates.** Templates execute via jiti. `import.meta.url` is unreliable inside templates.
+8. **No `import.meta.url` in templates.** Templates execute via jiti. `import.meta.url` is unreliable inside templates.
 
 ## Valid Element Types
 
-Satori supports these HTML tags:
+Any HTML tag works, with the browser's default styles (see Critical Rules). Prefer `div`, `span` and `img`, and use `svg` with its children (`path`, `circle`, `rect`, `g`, `defs`, `linearGradient`, …) for vector shapes.
 
-`div`, `span`, `p`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `img`, `ul`, `ol`, `li`
+Text with mixed styles flows inline, like in a browser:
 
-And these SVG tags:
-
-`svg`, `path`, `circle`, `rect`, `line`, `polyline`, `polygon`, `text`, `tspan`, `g`, `defs`, `linearGradient`, `radialGradient`, `stop`, `clipPath`, `pattern`, `mask`
-
-Do NOT use: `section`, `article`, `header`, `footer`, `main`, `nav`, `aside`, `figure`, `figcaption`, `table`, `tr`, `td`, `th`, `button`, `input`, `textarea`, `select`, `label`, `form`, `iframe`, `canvas`, `video`, `audio`, `source`, `track`, `embed`, `object`, `param`, `picture`, `source`, `area`, `map`, `br`, `hr`, `wbr`, `b`, `strong`, `i`, `em`, `u`, `s`, `strike`, `small`, `big`, `sub`, `sup`, `mark`, `del`, `ins`, `abbr`, `address`, `bdi`, `bdo`, `cite`, `code`, `data`, `dfn`, `kbd`, `q`, `ruby`, `rt`, `rp`, `samp`, `time`, `var`, `wbr`, `summary`, `details`, `dialog`, `slot`, `template`, `portal`
+```tsx
+{
+  type: 'div',
+  props: {
+    children: [
+      'Plain text and ',
+      { type: 'span', props: { style: { fontFamily: 'Inter-Bold' }, children: 'bold text' } },
+      ' in one paragraph.',
+    ],
+  },
+}
+```
 
 ## CSS & Styling
 
-Satori supports a limited CSS subset.
-
-### Supported Properties
-
-- **Layout:** `display` (flex only), `flexDirection`, `justifyContent`, `alignItems`, `alignContent`, `alignSelf`, `flexWrap`, `flex`, `flexGrow`, `flexShrink`, `flexBasis`, `gap`, `rowGap`, `columnGap`, `padding`, `paddingTop`, `paddingRight`, `paddingBottom`, `paddingLeft`, `margin`, `marginTop`, `marginRight`, `marginBottom`, `marginLeft`
-- **Sizing:** `width`, `height`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight`
-- **Position:** `position` (relative, absolute), `top`, `right`, `bottom`, `left`, `inset`
-- **Typography:** `fontSize`, `fontWeight`, `fontFamily`, `color`, `lineHeight`, `textAlign`, `textDecoration`, `textTransform`, `letterSpacing`, `whiteSpace`, `wordBreak`, `overflowWrap`
-- **Borders:** `borderRadius`, `borderTopLeftRadius`, `borderTopRightRadius`, `borderBottomLeftRadius`, `borderBottomRightRadius`, `borderWidth`, `borderTopWidth`, `borderRightWidth`, `borderBottomWidth`, `borderLeftWidth`, `borderColor`, `borderStyle`, `borderTopStyle`, `borderRightStyle`, `borderBottomStyle`, `borderLeftStyle`
-- **Background:** `backgroundColor`, `backgroundImage`, `backgroundPosition`, `backgroundSize`, `backgroundRepeat`, `opacity`
-- **Effects:** `boxShadow`, `filter`, `transform`, `transformOrigin`
+Satori supports most of CSS: flexbox, grid, block and inline layout, `position`, `zIndex`, `float`, `boxSizing`, `overflow`, `transform`, `filter`, `boxShadow`, `mask`, gradients and `<style>` elements with selectors. The full table is in the Satori README.
 
 ### What Satori does NOT support
 
+- `display: table` and `display: ruby` (they throw)
 - CSS animations, transitions, `@keyframes`
-- CSS Grid (use Flexbox)
-- External stylesheets
-- `:hover`, `:active`, `:focus`, `:before`, `:after` pseudo-classes
-- `overflow: scroll` (only `hidden` and `visible`)
-- `z-index` (use DOM order for stacking)
-- `float`, `clear`
-- `display: grid`, `display: block`, `display: inline`, `display: inline-block`
+- Interaction pseudo-classes such as `:hover` (they never match)
+- `@font-face` and `@import` (fonts come from `config.fonts`)
+- Line heights are rounded to whole pixels
 
 ## Absolute Positioning
 
@@ -294,7 +289,7 @@ The parent MUST have `position: 'relative'`.
 
 ## Conditional Rendering
 
-Use ternary operators and always filter nulls:
+Use ternary operators; `null` and `false` children are skipped, and `.filter(Boolean)` keeps the array clean:
 
 ```tsx
 children: [
@@ -313,7 +308,7 @@ children: [
     : null,
   data.subtitle
     ? {
-        type: 'p',
+        type: 'div',
         props: {
           style: { fontSize: 24, color: '#666' },
           children: data.subtitle,
@@ -359,8 +354,10 @@ Default embedded fonts: `Inter-Regular`, `Inter-Bold`.
 Usage:
 
 ```tsx
-style: { fontFamily: 'Inter-Bold', fontWeight: 'bold' }
+style: { fontFamily: 'Inter-Bold' }
 ```
+
+Every font is loaded as weight 400 under its own name, so the font name selects the weight. A `fontWeight` above 400 synthesizes bold on top of the font.
 
 ## Data Flow
 
@@ -398,7 +395,10 @@ writeOutput(buffer, path)
 
 | Problem | Cause | Solution |
 |---------|-------|----------|
-| `display: 'flex'` missing | Satori requires flex on multi-child divs | Add `display: 'flex'` |
+| Children stack vertically | A `div` is `display: block` | Add `display: 'flex'` |
+| Element wider or taller than expected | Padding and border add to `width`/`height` | Add `boxSizing: 'border-box'` |
+| Unexpected spacing or bold | `h1`–`h6`, `p`, `ul` keep browser margins and weights | Use `div`/`span` with explicit styles |
+| Text looks extra bold | `fontWeight` synthesizes bold on a bold font | Choose the weight with `fontFamily` only |
 | Text newlines not showing | Whitespace collapsed by default | Add `whiteSpace: 'pre-line'` |
 | Image not rendering | Field name doesn't contain image keyword | Use `avatar`, `logo`, `image`, etc. |
 | Font not found | Name doesn't match .ttf file | Check `~/.config/imgx/fonts/` |
@@ -406,7 +406,6 @@ writeOutput(buffer, path)
 | Element positioned wrong | Missing relative parent | Parent needs `position: 'relative'` |
 | Quotes stripped from text | `"` consumed by parser | Escape as `\"` in `--set` |
 | Commas break `--set` | Parser splits on commas | Wrap value in `"..."` |
-| `null` children crash | Satori can't handle null | `.filter(Boolean)` |
 | Extra fields rejected | `.strict()` schema | Remove extra fields from data |
 | `import.meta.url` fails | jiti execution context | Don't use it in templates |
 
@@ -438,11 +437,11 @@ Shows data, resolution, format, output path without generating image.
 
 | Error | Meaning |
 |-------|---------|
-| `Invalid element type: div` | Missing `display: 'flex'` on multi-child div |
-| `Expected <img> src` | `img` element missing `src` prop |
-| `Unsupported element type` | Used a tag not in the supported list |
-| `Failed to load font` | Font name doesn't match any loaded .ttf |
-| `undefined is not iterable` | `null` or `undefined` in children array |
+| `Image source is not provided.` | `img` element missing `src` prop |
+| `Invalid value for CSS property "display"` | `display: 'table'` or another unsupported value |
+| `No fonts are loaded.` | `config.fonts` loaded nothing |
+
+Invalid CSS values (for example `width: 'banana'` or `undefined`) are skipped with a warning instead of failing the render.
 
 ## Hello World Example
 
@@ -481,11 +480,10 @@ export default function Component(data: Record<string, any>) {
       },
       children: [
         {
-          type: 'h1',
+          type: 'div',
           props: {
             style: {
               fontSize: 64,
-              fontWeight: 'bold',
               fontFamily: 'Inter-Bold',
               color: '#ffffff',
             },
@@ -506,12 +504,26 @@ imgx render hello -s 'name=World' -o hello.png
 
 ## File Locations
 
-- **Templates:** `~/.config/imgx/templates/*.tsx`
+- **Templates:** `~/.config/imgx/templates/*.tsx` and imported Canva pages `*.canva.json`
 - **Fonts:** `~/.config/imgx/fonts/*.ttf`
 - **Backgrounds:** `~/.config/imgx/backgrounds/*.{png,jpg,jpeg,webp,svg}`
 - **Output:** `./output/` (relative to cwd) or override with `-o`
 - **Config:** `.imgxrc`, `.imgxrc.json`, or `imgx.config.js` in project root
 - **Guide:** `~/.config/imgx/TEMPLATE_GUIDE.md`
+
+## Canva Designs
+
+A page of a Canva design shared with "anyone with the link" can become a template without writing code:
+
+1. `imgx canva https://canva.link/<code>` lists the pages with their size, `{{variables}}` and image count.
+2. `imgx canva https://canva.link/<code> --page 2 --name certificate` imports that page as `certificate.canva.json`.
+
+Every `{{name}}` written in the Canva text becomes a required string field. Each image becomes an optional `image1`, `image2`… field; leave it empty to keep Canva's image, or pass a file or URL to replace it. Images keep their best quality: the SVG when Canva stores a vector, otherwise the largest file. The page's fonts are downloaded into the fonts folder. Pages measured in centimeters render at 300 dpi.
+
+```bash
+imgx render certificate -s nombre="Ana Torres" -s FECHA="4 de diciembre" -o ana.pdf
+imgx render certificate -s nombre="Ana Torres" -s FECHA="4 de diciembre" -s image1=logo.svg
+```
 
 ## CLI Usage
 
@@ -531,6 +543,9 @@ imgx render card --data card.json -f svg
 
 # List available templates
 imgx list
+
+# Import a Canva page as a template (omit --page to list the pages)
+imgx canva https://canva.link/<code> --page 1 --name certificate
 
 # Show template fields
 imgx info social-post
