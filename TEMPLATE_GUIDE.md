@@ -112,6 +112,20 @@ The CLI pipeline handles everything: download URLs, read local files, resize if 
 
 Accepted inputs: PNG, JPEG and SVG as they are; WebP, GIF, BMP and TIFF are converted to PNG; a PDF becomes a vector SVG of its first page (needs `pdftocairo` from poppler-utils), so it stays sharp at any size and in every output format.
 
+### Background Images
+
+Reusable background images live in:
+
+```txt
+~/.config/imgx/backgrounds/
+```
+
+For fields named `bgImage` or `backgroundImage`, relative filenames are resolved from this folder when they are not found relative to the current working directory:
+
+```tsx
+bgImage: z.string().optional(), // "studio-dark.jpg" or an absolute path/URL
+```
+
 ## Config Object
 
 ```tsx
@@ -494,6 +508,7 @@ imgx render hello -s 'name=World' -o hello.png
 
 - **Templates:** `~/.config/imgx/templates/*.tsx`
 - **Fonts:** `~/.config/imgx/fonts/*.ttf`
+- **Backgrounds:** `~/.config/imgx/backgrounds/*.{png,jpg,jpeg,webp,svg}`
 - **Output:** `./output/` (relative to cwd) or override with `-o`
 - **Config:** `.imgxrc`, `.imgxrc.json`, or `imgx.config.js` in project root
 - **Guide:** `~/.config/imgx/TEMPLATE_GUIDE.md`
