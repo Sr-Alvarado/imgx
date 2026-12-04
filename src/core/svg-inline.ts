@@ -2,22 +2,25 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom'
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink'
-const SVG_DATA_URI = 'data:image/svg+xml;base64,'
+const SVG_DATA_URI = /^data:image\/svg\+xml;(base64|utf8),/
 const IMAGE_VIEWPORT_ATTRIBUTES = ['x', 'y', 'width', 'height', 'preserveAspectRatio']
 const ROOT_VIEWPORT_ATTRIBUTES = ['x', 'y', 'width', 'height', 'viewBox', 'preserveAspectRatio', 'version']
 
 const parseSvg = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement!
 
 export function inlineSvgImages(svg: string): string {
-  if (!svg.includes(SVG_DATA_URI)) return svg
+  if (!svg.includes('data:image/svg+xml;')) return svg
   const root = parseSvg(svg)
   const document = root.ownerDocument!
 
   Array.from(root.getElementsByTagName('image')).forEach((image, index) => {
     const href = image.getAttribute('href') ?? image.getAttributeNS(XLINK_NAMESPACE, 'href')!
-    if (!href.startsWith(SVG_DATA_URI)) return
+    const dataUri = href.match(SVG_DATA_URI)
+    if (!dataUri) return
 
-    const nestedRoot = parseSvg(inlineSvgImages(Buffer.from(href.slice(SVG_DATA_URI.length), 'base64').toString()))
+    const payload = href.slice(dataUri[0].length)
+    const nestedSvg = dataUri[1] === 'base64' ? Buffer.from(payload, 'base64').toString() : decodeURIComponent(payload)
+    const nestedRoot = parseSvg(inlineSvgImages(nestedSvg))
     const nestedElements = [nestedRoot, ...Array.from(nestedRoot.getElementsByTagName('*'))]
     const ids = new Set(nestedElements.map(element => element.getAttribute('id')))
     const prefix = `imgx${index}-`
