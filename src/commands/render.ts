@@ -15,6 +15,7 @@ import { resolvePath } from '../utils/paths.js'
 import { StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
 import { parseSetString } from '../utils/set-parser.js'
+import { OUTPUT_FORMATS, type OutputFormat } from '../types/index.js'
 
 const STDIN_TIMEOUT_MS = 5000
 const MAX_RESOLUTION = 4096
@@ -87,7 +88,7 @@ export default defineCommand({
     format: {
       type: 'string',
       alias: 'f',
-      description: 'Output format (png, svg, jpg, webp)',
+      description: `Output format (${OUTPUT_FORMATS.join(', ')})`,
     },
     set: {
       type: 'string',
@@ -207,10 +208,16 @@ export default defineCommand({
         rawData = await interactiveFillTemplate(template)
       }
 
-      const format = (args.format as 'png' | 'svg' | 'jpg' | 'webp') ?? config.defaultFormat
+      const defaultFormat = (args.format ?? config.defaultFormat) as OutputFormat
+      if (!OUTPUT_FORMATS.includes(defaultFormat)) {
+        throw new Error(`Unknown format "${defaultFormat}": use one of ${OUTPUT_FORMATS.join(', ')}`)
+      }
       let fonts: Awaited<ReturnType<typeof loadFonts>>
 
       const renderEntry = async (data: Record<string, unknown>, output: string) => {
+        const format = args.format
+          ? defaultFormat
+          : OUTPUT_FORMATS.find(f => output.toLowerCase().endsWith(`.${f}`)) ?? defaultFormat
         const validatedData = await validateData(template.schema, data, setArgs)
         verbose('Data validated')
 
@@ -288,7 +295,7 @@ export default defineCommand({
       }
 
       if (!args.batch) {
-        await renderEntry(rawData ?? {}, args.output || `${config.output}/${templateName}.${format}`)
+        await renderEntry(rawData ?? {}, args.output || `${config.output}/${templateName}.${defaultFormat}`)
         return
       }
 

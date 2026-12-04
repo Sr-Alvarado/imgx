@@ -1,7 +1,10 @@
 import satori from 'satori'
 import { Resvg } from '@resvg/resvg-js'
 import sharp from 'sharp'
-import type { FontDefinition } from '../types/index.js'
+import type { FontDefinition, OutputFormat } from '../types/index.js'
+import { inlineSvgImages } from './svg-inline.js'
+import { svgToPdf } from './pdf-output.js'
+import { warning } from '../utils/logger.js'
 
 interface RenderInput {
   Component: (props: Record<string, any>) => any
@@ -9,7 +12,7 @@ interface RenderInput {
   width: number
   height: number
   fonts: FontDefinition[]
-  format: 'png' | 'svg' | 'jpg' | 'webp'
+  format: OutputFormat
   trim?: boolean
   scale?: number
 }
@@ -30,12 +33,21 @@ export async function render(input: RenderInput): Promise<Buffer> {
     })),
   })
 
+  const inlinedSvg = inlineSvgImages(svg)
+
   if (format === 'svg') {
-    return Buffer.from(svg)
+    return Buffer.from(inlinedSvg)
+  }
+
+  if (format === 'pdf') {
+    if (svg.includes('<filter')) {
+      warning('PDF output: shadows and CSS filters cannot be drawn in PDF and are left out')
+    }
+    return svgToPdf(inlinedSvg, width, height)
   }
 
   const scale = input.scale ?? 1
-  const resvg = new Resvg(svg, {
+  const resvg = new Resvg(inlinedSvg, {
     fitTo: {
       mode: 'zoom',
       value: scale,

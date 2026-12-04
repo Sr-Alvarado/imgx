@@ -36,6 +36,20 @@ export class ImageCorruptError extends Error {
   }
 }
 
+export class PdfToolMissingError extends Error {
+  code = 'PDF_TOOL_MISSING'
+  constructor() {
+    super('PDF images need pdftocairo (install poppler-utils)')
+  }
+}
+
+export class PdfUnreadableError extends Error {
+  code = 'PDF_UNREADABLE'
+  constructor(path: string, detail: string) {
+    super(`Cannot read PDF ${path}: ${detail}`)
+  }
+}
+
 export class FontNotFoundError extends Error {
   code = 'FONT_NOT_FOUND'
   constructor(name: string) {

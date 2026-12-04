@@ -1,3 +1,6 @@
+export const OUTPUT_FORMATS = ['png', 'svg', 'jpg', 'webp', 'pdf'] as const
+export type OutputFormat = (typeof OUTPUT_FORMATS)[number]
+
 export interface TemplateConfig {
   width: number
   height: number
@@ -18,7 +21,7 @@ export interface RenderOptions {
   template: string
   data?: string
   output?: string
-  format?: 'png' | 'svg' | 'jpg' | 'webp'
+  format?: OutputFormat
   set?: string[]
   interactive?: boolean
   preview?: boolean
@@ -43,7 +46,7 @@ export interface ProjectConfig {
   templates: string
   fonts: string
   output: string
-  defaultFormat: 'png' | 'svg' | 'jpg' | 'webp'
+  defaultFormat: OutputFormat
   defaultWidth: number
   defaultHeight: number
 }

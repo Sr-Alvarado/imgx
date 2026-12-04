@@ -110,6 +110,8 @@ watermark: z.string().optional(),
 
 The CLI pipeline handles everything: download URLs, read local files, resize if >10MB, convert to base64. The template receives a `data:image/...;base64,...` string. Just use `{ src: data.avatar }`.
 
+Accepted inputs: PNG, JPEG and SVG as they are; WebP, GIF, BMP and TIFF are converted to PNG; a PDF becomes a vector SVG of its first page (needs `pdftocairo` from poppler-utils), so it stays sharp at any size and in every output format.
+
 ## Config Object
 
 ```tsx
@@ -126,11 +128,11 @@ export const config = {
 
 ### trim
 
-`trim: true` → after rendering to PNG, runs `sharp().trim()` to remove transparent edges. Set to `false` if you want exact canvas dimensions.
+`trim: true` → after rendering to PNG, runs `sharp().trim()` to remove transparent edges. Set to `false` if you want exact canvas dimensions. SVG and PDF output are never trimmed.
 
 ### scale
 
-`scale: 2` → renders at 2x resolution then scales down. Useful for high-DPI output. Uses `Resvg` fitTo zoom.
+`scale: 2` → renders at 2x resolution then scales down. Useful for high-DPI output. Uses `Resvg` fitTo zoom. SVG and PDF output are vector and keep the canvas size (1px = 1pt in PDF).
 
 ## Component Function
 
@@ -367,6 +369,10 @@ render({ Component, data, width, height, fonts, format })
   ↓
   satori(element, { width, height, fonts }) → SVG string
   ↓
+  inlineSvgImages(svg) → SVG and PDF images become part of the SVG
+  ↓
+  svg → SVG output | svgToPdf(svg) → PDF output (shadows and filters are left out)
+  ↓
   Resvg(svg) → PNG buffer
   ↓
   sharp(buffer).trim() → trimmed PNG
@@ -500,6 +506,13 @@ imgx render social-post --data post.json -o output.png
 
 # Render with inline overrides (supports commas in quoted values)
 imgx render social-post -s 'name="John Doe",text="Hello, world!",darkMode=true'
+
+# Repeat -s for each field
+imgx render card -s title=Hello -s image=page.pdf
+
+# Output format: png (default), svg, jpg, webp or pdf; without -f, the output path's extension (-o or a batch line's output) picks it
+imgx render card --data card.json -o card.pdf
+imgx render card --data card.json -f svg
 
 # List available templates
 imgx list

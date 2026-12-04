@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { fileExists, resolvePath } from '../utils/paths.js'
 import { ImageNotFoundError, ImageCorruptError } from '../utils/errors.js'
 import { warning } from '../utils/logger.js'
+import { isPdf, pdfToSvg } from './pdf-input.js'
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024
 const SUPPORTED_FORMATS = ['jpg', 'jpeg', 'png', 'svg']
@@ -63,6 +64,10 @@ async function processSingleImage(
       throw new ImageNotFoundError(value)
     }
     buffer = await readFile(fullPath)
+  }
+
+  if (isPdf(buffer)) {
+    return `data:image/svg+xml;base64,${(await pdfToSvg(buffer, value)).toString('base64')}`
   }
 
   let format: string
