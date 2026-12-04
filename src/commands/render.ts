@@ -1,5 +1,6 @@
 import { defineCommand } from 'citty'
 import { open, readFile } from 'node:fs/promises'
+import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
@@ -130,7 +131,7 @@ export default defineCommand({
       description: 'JSON output mode',
     },
   },
-  async run({ args }) {
+  async run({ args, rawArgs }) {
     setLoggerOptions({ verbose: args.verbose, quiet: args.quiet })
 
     try {
@@ -192,7 +193,13 @@ export default defineCommand({
         rawData = JSON.parse(stdinData)
       }
 
-      const setArgs = args.set ? parseSetString(args.set) : undefined
+      const setValues = parseArgs({
+        args: rawArgs,
+        options: { set: { type: 'string', short: 's', multiple: true } },
+        strict: false,
+        allowPositionals: true,
+      }).values.set as string[] | undefined
+      const setArgs = setValues?.flatMap(parseSetString)
 
       if (!args.batch && !rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
