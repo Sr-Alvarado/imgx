@@ -9,6 +9,8 @@ import { processImages } from '../../src/core/image-processor'
 it.each([
   ['jpeg', 30, 'jpeg', 30],
   ['tiff', 30, 'png', 30],
+  ['webp', 30, 'png', 30],
+  ['gif', 30, 'png', 30],
   ['png', 1900, 'png', 2000],
 ] as const)('identifies the final format when processing %s', async (format, side, expectedFormat, width) => {
   const cwd = await mkdtemp(join(tmpdir(), 'imgx-image-'))
