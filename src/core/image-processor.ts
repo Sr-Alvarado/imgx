@@ -106,11 +106,28 @@ export async function processImages(
   const shape = schema.shape ?? {}
 
   for (const [key, _zodType] of Object.entries(shape)) {
-    if (!isImageField(key)) continue
     const value = result[key]
-    if (typeof value !== 'string') continue
-    result[key] = await processSingleImage(value, cwd, key)
+    if (isImageField(key) && typeof value === 'string') {
+      result[key] = await processSingleImage(value, cwd, key)
+    } else if (Array.isArray(value)) {
+      // arrays of objects: process their image fields too (e.g. items[].photo)
+      result[key] = await Promise.all(value.map(entry => processNested(entry, cwd)))
+    } else {
+      // objects: same (e.g. brand.image)
+      result[key] = await processNested(value, cwd)
+    }
   }
 
   return result
+}
+
+async function processNested(entry: unknown, cwd: string): Promise<unknown> {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry
+  const out: Record<string, unknown> = { ...(entry as Record<string, unknown>) }
+  for (const [key, value] of Object.entries(out)) {
+    if (isImageField(key) && typeof value === 'string') {
+      out[key] = await processSingleImage(value, cwd, key)
+    }
+  }
+  return out
 }
