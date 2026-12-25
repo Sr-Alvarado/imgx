@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { createJiti } from 'jiti'
 import { fileExists } from '../utils/paths.js'
 import { TemplateNotFoundError, TemplateInvalidError } from '../utils/errors.js'
-import type { Template } from '../types/index.js'
+import type { CarouselTemplate, ImageTemplate, Template } from '../types/index.js'
 import { canvaTemplate, CANVA_TEMPLATE_EXTENSION } from './canva-template.js'
 
 const jiti = createJiti(import.meta.url)
@@ -20,22 +20,19 @@ export async function loadTemplate(
     throw new TemplateNotFoundError(name, templatesDir)
   }
 
-  const mod = await jiti.import<Pick<Template, 'schema' | 'config'> & { default: Template['Component'] }>(filePath)
+  const mod = await jiti.import<Pick<ImageTemplate, 'schema' | 'config'> & { default?: ImageTemplate['Component']; slides?: CarouselTemplate['slides'] }>(filePath)
 
   const missing: string[] = []
   if (!mod.schema) missing.push('schema')
   if (!mod.config) missing.push('config')
-  if (!mod.default) missing.push('default')
+  if (!mod.default && !mod.slides) missing.push('default')
 
   if (missing.length > 0) {
     throw new TemplateInvalidError(name, missing)
   }
 
-  return {
-    schema: mod.schema,
-    config: mod.config,
-    Component: mod.default,
-  }
+  if (mod.slides) return { schema: mod.schema, config: mod.config, slides: mod.slides }
+  return { schema: mod.schema, config: mod.config, Component: mod.default! }
 }
 
 export async function listTemplates(

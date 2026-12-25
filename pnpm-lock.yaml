@@ -38,6 +38,9 @@ importers:
       sharp:
         specifier: ^0.35.6
         version: 0.35.6(@types/node@26.6.11)
+      strip-json-comments:
+        specifier: ^5.1.0
+        version: 5.1.0
       svg-to-pdfkit:
         specifier: ^0.1.8
         version: 0.1.8
@@ -1337,6 +1340,10 @@ packages:
     resolution: {integrity: sha512-aulFJcD6YK8V1G7iRB5tigAP4TsHBZZrOV8pjV++zdUwmeV8uzbY7yn6h9MswN62adStNZFuCIx4haBnRuMDaw==}
     engines: {node: '>=18'}
 
+  strip-json-comments@5.1.0:
+    resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
+    engines: {node: '>=22'}
+
   sucrase@3.35.1:
     resolution: {integrity: sha512-DhuTmvZWux4H1UOnWMB3sk0sbaCVOoQZjv8u1rDoTV0HTdGem9hkAZtl4JZy8P2z4Bg0nT+YMeOFyVr4zcG5Tw==}
     engines: {node: '>=16 || 14 >=14.17'}
@@ -2518,6 +2525,8 @@ snapshots:
   string.prototype.codepointat@0.2.1: {}
 
   strip-final-newline@4.0.0: {}
+
+  strip-json-comments@5.1.0: {}
 
   sucrase@3.35.1:
     dependencies:

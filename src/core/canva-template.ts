@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { VARIABLE_PATTERN } from './canva-text.js'
-import type { Template, TemplateConfig } from '../types/index.js'
+import type { ImageTemplate, TemplateConfig } from '../types/index.js'
 
 export const CANVA_TEMPLATE_EXTENSION = '.canva.json'
 
@@ -11,7 +11,7 @@ export interface CanvaTemplateDocument {
   tree: unknown
 }
 
-export function canvaTemplate(document: CanvaTemplateDocument): Template {
+export function canvaTemplate(document: CanvaTemplateDocument): ImageTemplate {
   const tree = JSON.stringify(document.tree)
   return {
     config: document.config,

@@ -1,5 +1,5 @@
 import { defineCommand } from 'citty'
-import { open, readFile } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import pc from 'picocolors'
@@ -10,12 +10,14 @@ import { loadFonts } from '../core/font-loader.js'
 import { processImages } from '../core/image-processor.js'
 import { render } from '../core/renderer.js'
 import { writeOutput } from '../core/output-writer.js'
+import { loadSlides, parseSlideNumbers, slideOutput } from '../core/carousel.js'
 import { setLoggerOptions, success, error, warning, verbose, info } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
+import { parseJson, readJson } from '../utils/json.js'
 import { StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
 import { parseSetString } from '../utils/set-parser.js'
-import { OUTPUT_FORMATS, type OutputFormat } from '../types/index.js'
+import { OUTPUT_FORMATS, type ImageTemplate, type OutputFormat } from '../types/index.js'
 
 const STDIN_TIMEOUT_MS = 5000
 const MAX_RESOLUTION = 4096
@@ -83,7 +85,7 @@ export default defineCommand({
     output: {
       type: 'string',
       alias: 'o',
-      description: 'Output file path',
+      description: 'Output file path. Carousel templates add the slide number: post.png → post-1.png, post-2.png…',
     },
     format: {
       type: 'string',
@@ -98,6 +100,10 @@ export default defineCommand({
     fit: {
       type: 'string',
       description: 'Shrink the text box of a Canva variable to fit its space instead of adding lines. Repeatable, also accepts comma-separated',
+    },
+    only: {
+      type: 'string',
+      description: 'Carousel templates: render only these slides, e.g. 2,4',
     },
     helpFields: {
       type: 'boolean',
@@ -166,9 +172,12 @@ export default defineCommand({
 
       verbose(`Loading template: ${templateName}`)
       const template = await loadTemplate(templateName!, config.templates)
-      verbose(`Template loaded: ${template.config.name} (${template.config.width}x${template.config.height})`)
+      verbose(`Template loaded: ${template.config.name}`)
 
-      checkResolution(template.config.width, template.config.height)
+      const isCarousel = 'slides' in template
+      if (!isCarousel && args.only !== undefined) throw new Error(`--only needs a carousel template and "${templateName}" renders one image`)
+      if (isCarousel && args.fit !== undefined) throw new Error('--fit does not work with carousel templates')
+      const only = args.only === undefined ? undefined : parseSlideNumbers(args.only)
 
       if (args.helpFields) {
         const fields = extractFields(template.schema)
@@ -190,12 +199,11 @@ export default defineCommand({
       if (args.data) {
         const dataPath = resolvePath(cwd, args.data)
         verbose(`Reading data from: ${dataPath}`)
-        const content = await readFile(dataPath, 'utf-8')
-        rawData = JSON.parse(content)
+        rawData = await readJson(dataPath)
       } else if (!args.batch && !process.stdin.isTTY && !rawData && !args.set) {
         verbose('Reading from stdin...')
         const stdinData = await readStdin()
-        rawData = JSON.parse(stdinData)
+        rawData = parseJson(stdinData)
       }
 
       const { set: setValues, fit: fitValues } = parseArgs({
@@ -219,17 +227,17 @@ export default defineCommand({
       if (!OUTPUT_FORMATS.includes(defaultFormat)) {
         throw new Error(`Unknown format "${defaultFormat}": use one of ${OUTPUT_FORMATS.join(', ')}`)
       }
-      let fonts: Awaited<ReturnType<typeof loadFonts>>
+      const loadedFonts = new Map<string, Awaited<ReturnType<typeof loadFonts>>>()
 
-      const renderEntry = async (data: Record<string, unknown>, output: string) => {
+      const renderImage = async (name: string, template: ImageTemplate, validatedData: Record<string, unknown>, output: string) => {
         const format = args.format
           ? defaultFormat
           : OUTPUT_FORMATS.find(f => output.toLowerCase().endsWith(`.${f}`)) ?? defaultFormat
-        const validatedData = await validateData(template.schema, data, setArgs)
-        verbose('Data validated')
-
+        let fonts = loadedFonts.get(name)
         if (!fonts) {
+          checkResolution(template.config.width, template.config.height)
           fonts = await loadFonts(template.config.fonts, resolvePath(cwd, config.fonts))
+          loadedFonts.set(name, fonts)
           verbose(`Loaded ${fonts.length} font(s)`)
         }
 
@@ -240,14 +248,14 @@ export default defineCommand({
         if (args.dryRun) {
           if (args.json) {
             console.log(JSON.stringify({
-              template: templateName,
+              template: name,
               data: processedData,
               resolution: { width: template.config.width, height: template.config.height },
               format,
               output: outputPath,
-            }, null, args.batch ? undefined : 2))
+            }, null, args.batch || isCarousel ? undefined : 2))
           } else {
-            console.log(`Template: ${templateName}`)
+            console.log(`Template: ${name}`)
             console.log(`Resolution: ${template.config.width}x${template.config.height}`)
             console.log(`Format: ${format}`)
             console.log(`Output: ${outputPath}`)
@@ -290,7 +298,7 @@ export default defineCommand({
         if (args.json) {
           console.log(JSON.stringify({
             success: true,
-            template: templateName,
+            template: name,
             output: result.path,
             format,
             resolution: { width: template.config.width, height: template.config.height },
@@ -299,6 +307,15 @@ export default defineCommand({
           }))
         } else {
           success(`Image generated → ${result.path} (${duration}ms)`)
+        }
+      }
+
+      const renderEntry = async (data: Record<string, unknown>, output: string) => {
+        const validatedData = await validateData(template.schema, data, setArgs)
+        verbose('Data validated')
+        if (!('slides' in template)) return renderImage(templateName!, template, validatedData, output)
+        for (const slide of await loadSlides(template, validatedData, config.templates, only)) {
+          await renderImage(slide.name, slide.template, slide.data, slideOutput(output, slide.number))
         }
       }
 

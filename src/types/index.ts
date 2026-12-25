@@ -11,11 +11,25 @@ export interface TemplateConfig {
   scale?: number
 }
 
-export interface Template {
+export interface ImageTemplate {
   schema: import('zod').ZodObject<any>
   config: TemplateConfig
   Component: (props: Record<string, any>) => any
 }
+
+export interface Slide {
+  template: string
+  data: Record<string, unknown>
+}
+
+/** Turns one data object into several images, each drawn by another template. */
+export interface CarouselTemplate {
+  schema: import('zod').ZodObject<any>
+  config: Pick<TemplateConfig, 'name' | 'description'>
+  slides: (data: Record<string, any>) => Slide[]
+}
+
+export type Template = ImageTemplate | CarouselTemplate
 
 export interface RenderOptions {
   template: string

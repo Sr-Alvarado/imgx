@@ -35,15 +35,21 @@ export default defineCommand({
         console.log(JSON.stringify({
           name: template.config.name,
           description: template.config.description,
-          resolution: { width: template.config.width, height: template.config.height },
-          fonts: template.config.fonts,
+          ...('slides' in template ? { carousel: true } : {
+            resolution: { width: template.config.width, height: template.config.height },
+            fonts: template.config.fonts,
+          }),
           fields,
         }, null, 2))
       } else {
         console.log(`${pc.cyan('Template')}: ${template.config.name}`)
         console.log(`${pc.cyan('Description')}: ${template.config.description}`)
-        console.log(`${pc.cyan('Resolution')}: ${template.config.width} x ${template.config.height}`)
-        console.log(`${pc.cyan('Fonts')}: ${template.config.fonts.join(', ')}`)
+        if ('slides' in template) {
+          console.log(`${pc.cyan('Output')}: carousel, one image per slide`)
+        } else {
+          console.log(`${pc.cyan('Resolution')}: ${template.config.width} x ${template.config.height}`)
+          console.log(`${pc.cyan('Fonts')}: ${template.config.fonts.join(', ')}`)
+        }
         console.log('')
         console.log(pc.cyan('Fields:'))
         const maxLen = Math.max(...fields.map(f => f.name.length))

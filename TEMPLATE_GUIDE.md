@@ -85,6 +85,34 @@ export default function Component(data: Record<string, any>) {
 }
 ```
 
+### Carousel Templates
+
+A template can produce several images from one data object. Export `slides` instead of a default component; it returns, in order, which template draws each slide and with what data:
+
+```tsx
+import { z } from 'zod'
+
+export const schema = z.object({
+  title: z.string(),
+  points: z.array(z.string()),
+}).strict()
+
+export const config = { name: 'my-carousel', description: 'Cover and one card per point' }
+
+export function slides({ title, points }: Record<string, any>) {
+  return [
+    { template: 'cover', data: { title } },
+    ...points.map((text: string) => ({ template: 'card', data: { title: text } })),
+  ]
+}
+```
+
+- `config` only needs `name` and `description`: size and fonts come from each slide's template.
+- Each slide's data is validated with the schema of its own template, before anything is rendered.
+- Images are processed by each slide, so the carousel passes paths and URLs as they are.
+- The output path gets the slide number: `-o post.png` writes `post-1.png`, `post-2.png`…
+- `--only 2,4` renders just those slides. `--fit` is not available.
+
 ## Schema (Zod)
 
 Use `z.object({})` with `.strict()` to define fields. Types available:
@@ -534,7 +562,7 @@ imgx render certificate -s nombre="Angela Yodalis Cusquisiban Cabrera" -s FECHA=
 ## CLI Usage
 
 ```bash
-# Render with JSON data
+# Render with JSON data (comments and trailing commas are allowed)
 imgx render social-post --data post.json -o output.png
 
 # Render with inline overrides (supports commas in quoted values)
@@ -546,6 +574,9 @@ imgx render card -s title=Hello -s image=page.pdf
 # Output format: png (default), svg, jpg, webp or pdf; without -f, the output path's extension (-o or a batch line's output) picks it
 imgx render card --data card.json -o card.pdf
 imgx render card --data card.json -f svg
+
+# Render a carousel template: writes post-1.png, post-2.png… (--only 2,4 for some slides)
+imgx render my-carousel --data post.json -o post.png
 
 # List available templates
 imgx list
