@@ -26,7 +26,7 @@ export async function readCsv(file: File): Promise<Sheet> {
   return { header, lines }
 }
 
-export const toCsv = ({ columns, rows }: Table) => new Blob(['\uFEFF', Papa.unparse({ fields: columns, data: rows.map(row => columns.map(column => row[column])) })], { type: 'text/csv' })
+export const toCsv = ({ columns, rows }: Table, titles: string[]) => new Blob(['\uFEFF', Papa.unparse({ fields: titles, data: rows.map(row => columns.map(column => row[column])) })], { type: 'text/csv' })
 
 export const emptyRow = (columns: string[]): Row => Object.fromEntries(columns.map(column => [column, '']))
 
@@ -41,4 +41,19 @@ export function pasteCells({ columns, rows }: Table, text: string, rowIndex: num
     if (column) filled[rowIndex + lineIndex][column] = cell
   }))
   return { columns, rows: filled }
+}
+
+const VARIABLE = /\{\{\s*([^{}]+?)\s*\}\}/g
+
+export const variablesIn = (value: unknown) => [...JSON.stringify(value).matchAll(VARIABLE)].map(match => match[1])
+
+/** Puts the values of a row where its column is named; other names stay as they are. */
+export function fillVariables<Value>(value: Value, values: Array<[title: string, value: string]>): Value {
+  const known = new Map(values.map(([title, text]) => [comparable(title), text]))
+  const fill = (entry: any): any => {
+    if (Array.isArray(entry)) return entry.map(fill)
+    if (entry && typeof entry === 'object') return Object.fromEntries(Object.entries(entry).map(([key, child]) => [key, fill(child)]))
+    return typeof entry === 'string' ? entry.replace(VARIABLE, (match, title: string) => known.get(comparable(title)) ?? match) : entry
+  }
+  return fill(value)
 }

@@ -30,7 +30,7 @@ export const describeFailure = (failure: ApiFailure) => failure.fields?.map(({ p
 export async function generate(pool: EnginePool, { job, isCarousel, items, format, fit, onDone }: Order) {
   const times = new Map<string, number>()
   const unique = (text: string) => {
-    const name = text.replace(UNSAFE, ' ').trim().slice(0, NAME_LENGTH)
+    const name = text.replace(UNSAFE, ' ').trim().slice(0, NAME_LENGTH) || 'imagen'
     const count = (times.get(name) ?? 0) + 1
     times.set(name, count)
     return count > 1 ? `${name} (${count})` : name

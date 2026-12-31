@@ -67,6 +67,9 @@ main.workspace { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1
 .table thead { background: var(--tint); }
 .table thead button { margin-left: 8px; opacity: 0; }
 .table th:hover button, .table thead button:focus-visible { opacity: 1; }
+.table .extra input { width: 130px; min-height: 30px; padding: 3px 8px; font-size: 14px; font-weight: 600; }
+.data .hint { margin: 14px 0 0; font-size: 14px; }
+.data details { margin-top: 24px; }
 .table tbody th { width: 1%; padding-block: 10px; vertical-align: top; font-weight: 400; color: var(--soft); }
 .table td { min-width: 150px; padding: 0; vertical-align: top; border-left: 1px solid var(--line); }
 .table td[data-kind='text'] { min-width: 210px; }
