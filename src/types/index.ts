@@ -16,6 +16,7 @@ export interface ImageTemplate {
   config: TemplateConfig
   Component: (props: Record<string, any>) => any
   textVariables?: string[]
+  fonts?: FontDefinition[]
 }
 
 export interface Slide {

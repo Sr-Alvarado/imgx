@@ -50,7 +50,7 @@ export async function loadSlides(
     try {
       const template = await loadTemplate(slide.template, templatesDir)
       if ('slides' in template) throw new Error('a carousel cannot contain another carousel')
-      await loadFonts(template.config.fonts, fontsDir)
+      await loadFonts(template, fontsDir)
       const filled = slideData(slide, overrides[number] ?? {}, template.schema)
       loaded.push({ number, name: slide.template, template, data: await validateData(template.schema, filled) })
     } catch (err) {

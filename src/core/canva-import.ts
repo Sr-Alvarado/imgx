@@ -1,6 +1,3 @@
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { ensureDir, fileExists } from '../utils/paths.js'
 import { CanvaDownloadError } from '../utils/errors.js'
 import type { CanvaDesign } from './canva-design.js'
 import { canvaPage } from './canva-page.js'
@@ -14,14 +11,11 @@ async function download(url: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer())
 }
 
-export async function importCanvaPage(design: CanvaDesign, pageIndex: number, name: string, fontsDir: string): Promise<CanvaTemplateDocument> {
+export async function importCanvaPage(design: CanvaDesign, pageIndex: number, name: string): Promise<CanvaTemplateDocument> {
   const page = canvaPage(design, design.pages[pageIndex])
 
-  await ensureDir(fontsDir)
-  for (const [fontName, file] of page.fonts) {
-    const path = join(fontsDir, `${fontName}.ttf`)
-    if (!(await fileExists(path))) await writeFile(path, await download(file.url))
-  }
+  const fonts: CanvaTemplateDocument['fonts'] = {}
+  for (const [fontName, file] of page.fonts) fonts[fontName] = (await download(file.url)).toString('base64')
 
   const images: CanvaTemplateDocument['images'] = {}
   for (const image of page.images) {
@@ -47,6 +41,7 @@ export async function importCanvaPage(design: CanvaDesign, pageIndex: number, na
     },
     variables: page.variables,
     images,
+    fonts,
     tree: page.tree,
   }
 }

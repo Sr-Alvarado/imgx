@@ -37,7 +37,7 @@ export default defineCommand({
       const templatesDir = resolvePath(cwd, config.templates)
       const fontsDir = resolvePath(cwd, config.fonts)
       const template = await loadTemplate(args.template, templatesDir)
-      if (!('slides' in template)) await loadFonts(template.config.fonts, fontsDir)
+      if (!('slides' in template)) await loadFonts(template, fontsDir)
 
       let rawData: Record<string, unknown> | undefined
       if (args.data) {

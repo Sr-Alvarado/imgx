@@ -1,7 +1,6 @@
 import { CanvaPageUnreadableError } from '../utils/errors.js'
 
-const BOOTSTRAP_LITERAL = /window\['bootstrap'\] = JSON\.parse\('((?:[^'\\]|\\.)*)'\)/
-const JS_STRING_TOKEN = /\\(x[0-9a-fA-F]{2}|.)|"/g
+const BOOTSTRAP_JSON = /<script type="application\/json" id="__bootstrap_json__">([\s\S]*?)<\/script>/
 
 export interface CanvaDesign {
   title: string
@@ -32,14 +31,9 @@ export async function fetchCanvaDesign(link: string): Promise<CanvaDesign> {
 }
 
 export function readCanvaDesign(html: string): CanvaDesign {
-  const literal = html.match(BOOTSTRAP_LITERAL)?.[1]
-  if (!literal) throw new CanvaPageUnreadableError()
-  const json = literal.replace(JS_STRING_TOKEN, (token, escape?: string) => {
-    if (!escape) return '\\"'
-    if (escape.startsWith('x')) return `\\u00${escape.slice(1)}`
-    return escape === "'" ? "'" : token
-  })
-  const editor = JSON.parse(JSON.parse(`"${json}"`)).page?.Pm
+  const json = html.match(BOOTSTRAP_JSON)?.[1]
+  if (!json) throw new CanvaPageUnreadableError()
+  const editor = JSON.parse(json).page?.Pm
   if (!editor?.E?.draft) throw new CanvaPageUnreadableError()
 
   return {

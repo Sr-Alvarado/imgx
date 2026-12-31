@@ -32,7 +32,7 @@ export async function* prepareImages(
   data: Record<string, unknown>,
   { templatesDir, fontsDir, readImage, set, only }: RenderOptions,
 ): AsyncGenerator<ReadyImage> {
-  if (!('slides' in template)) await loadFonts(template.config.fonts, fontsDir)
+  if (!('slides' in template)) await loadFonts(template, fontsDir)
   const validated = await validateData(template.schema, data, set)
   const images: ReadyImage[] = 'slides' in template
     ? await loadSlides(template, validated, templatesDir, fontsDir, only)
@@ -41,10 +41,10 @@ export async function* prepareImages(
 }
 
 export async function drawImage(
-  { template: { Component, config }, data }: { template: ImageTemplate; data: Record<string, unknown> },
+  { template, data }: { template: ImageTemplate; data: Record<string, unknown> },
   format: OutputFormat,
   { fontsDir, fit }: Pick<RenderOptions, 'fontsDir' | 'fit'>,
 ): Promise<Buffer> {
-  const { width, height, trim, scale } = config
-  return render({ Component, data, width, height, trim, scale, format, fit, fonts: await loadFonts(config.fonts, fontsDir) })
+  const { Component, config: { width, height, trim, scale } } = template
+  return render({ Component, data, width, height, trim, scale, format, fit, fonts: await loadFonts(template, fontsDir) })
 }

@@ -596,7 +596,7 @@ A page of a Canva design shared with "anyone with the link" can become a templat
 1. `imgx canva https://canva.link/<code>` lists the pages with their size, `{{variables}}` and image count.
 2. `imgx canva https://canva.link/<code> --page 2 --name certificate` imports that page as `certificate.canva.json`.
 
-Every `{{name}}` written in the Canva text becomes a required string field. Each image becomes an optional `image1`, `image2`… field; leave it empty to keep Canva's image, or pass a file or URL to replace it. Images keep their best quality: the SVG when Canva stores a vector, otherwise the largest file. The page's fonts are downloaded into the fonts folder. Pages measured in centimeters render at 300 dpi.
+Every `{{name}}` written in the Canva text becomes a required string field. Each image becomes an optional `image1`, `image2`… field; leave it empty to keep Canva's image, or pass a file or URL to replace it. Images keep their best quality: the SVG when Canva stores a vector, otherwise the largest file. The page's fonts are kept inside the template file. Pages measured in centimeters render at 300 dpi.
 
 ```bash
 imgx render certificate -s nombre="Ana Torres" -s FECHA="4 de diciembre" -o ana.pdf

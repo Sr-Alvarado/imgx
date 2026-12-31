@@ -23,6 +23,9 @@ importers:
       '@shuding/opentype.js':
         specifier: 1.4.0-beta.0
         version: 1.4.0-beta.0
+      '@tursodatabase/serverless':
+        specifier: ^1.4.1
+        version: 1.4.1
       '@xmldom/xmldom':
         specifier: ^0.9.12
         version: 0.9.12
@@ -756,6 +759,9 @@ packages:
 
   '@tanstack/query-core@5.109.0':
     resolution: {integrity: sha512-D4HU6uqb2+PQfew0sr2nPJNrN3r10DNohrrlRoqaPXu8UznIt0VlIpfVRAlihfnmt3J0clIc/inD5qja5c2Weg==}
+
+  '@tursodatabase/serverless@1.4.1':
+    resolution: {integrity: sha512-kcbGx0zb0Js4WnIrIF4AlsK3gzryRdTyUQev/9UbxtcH/iyk7u0Rk+l7dWdPC/5Ymu1WlbSyn4oUb02eNbn6Mw==}
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -1738,6 +1744,8 @@ snapshots:
       string.prototype.codepointat: 0.2.1
 
   '@tanstack/query-core@5.109.0': {}
+
+  '@tursodatabase/serverless@1.4.1': {}
 
   '@types/estree@1.0.11': {}
 

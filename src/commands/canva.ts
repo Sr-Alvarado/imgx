@@ -58,7 +58,7 @@ export default defineCommand({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
 
-      const document = await importCanvaPage(design, pageIndex, name, resolvePath(cwd, config.fonts))
+      const document = await importCanvaPage(design, pageIndex, name)
       await writeFile(join(resolvePath(cwd, config.templates), `${name}${CANVA_TEMPLATE_EXTENSION}`), JSON.stringify(document))
 
       success(`Imported "${name}" (${document.config.width}x${document.config.height})`)

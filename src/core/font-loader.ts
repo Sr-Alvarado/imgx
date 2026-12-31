@@ -3,7 +3,7 @@ import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileExists } from '../utils/paths.js'
 import { FontNotFoundError } from '../utils/errors.js'
-import type { FontDefinition } from '../types/index.js'
+import type { FontDefinition, ImageTemplate } from '../types/index.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const EMBEDDED_FONTS_DIR = join(pkgRoot, 'fonts')
@@ -21,8 +21,9 @@ async function loadFont(name: string, customDir: string): Promise<FontDefinition
   throw new FontNotFoundError(name)
 }
 
-export async function loadFonts(fontNames: string[], customDir: string): Promise<FontDefinition[]> {
-  const names = fontNames.length ? fontNames : [DEFAULT_FONT]
+export async function loadFonts({ config, fonts }: ImageTemplate, customDir: string): Promise<FontDefinition[]> {
+  if (fonts) return fonts
+  const names = config.fonts.length ? config.fonts : [DEFAULT_FONT]
   for (const name of names) {
     if (!loadedFonts.has(name)) loadedFonts.set(name, await loadFont(name, customDir))
   }
