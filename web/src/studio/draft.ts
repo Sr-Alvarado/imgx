@@ -31,6 +31,13 @@ export const saveDraft = (id: string, draft: Draft) => set(id, draft, store)
 /** Each image is saved once, apart from the texts, which change with every key. */
 export const saveImages = (id: string, images: Array<[name: string, file: File]>) => setMany(images.map(([name, file]) => [[id, name], file]), store)
 
+const coverKey = (id: string) => `${id}/cover`
+
+/** The last image made with the template, for its card in the gallery. It stays when the draft is cleared. */
+export const loadCover = (id: string) => get<Uint8Array<ArrayBuffer>>(coverKey(id), store)
+export const saveCover = (id: string, svg: Uint8Array<ArrayBuffer>) => set(coverKey(id), svg, store)
+export const removeCover = (id: string) => del(coverKey(id), store)
+
 export async function removeDraft(id: string) {
   await del(id, store)
   await delMany(await imageKeys(id), store)

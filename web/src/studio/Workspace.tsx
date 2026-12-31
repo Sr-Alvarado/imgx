@@ -7,7 +7,7 @@ import type { FieldProblem, Job, TemplateDetails } from '../engine/worker'
 import { buildData, fieldKind, isEmpty, isLeaf, toForm, labelOf, unwrap, type FieldSchema, type FormObject, type Row, type Table } from './data'
 import { DataTable } from './DataTable'
 import { download } from './download'
-import { loadDraft, removeDraft, saveDraft, saveImages } from './draft'
+import { loadDraft, removeDraft, saveCover, saveDraft, saveImages } from './draft'
 import { fieldsOf } from './Field'
 import { describeFailure, FORMAT_NAMES, generate } from './generate'
 import { AS_VARIABLE, matchColumns, Matching, type Matches } from './Matching'
@@ -226,6 +226,12 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
     if (currentRun.current !== id) return
     if (files.length === 1) download(files[0].input, files[0].name)
     if (files.length > 1) download(await downloadZip(files).blob(), `${template.name}.zip`)
+    const last = items.findLast(({ row }) => !failed.some(problem => problem.row === row))
+    if (last) {
+      const cover = await pool.run(async engine => engine.draw(await job(), last.data, 'svg', fit))
+      if (currentRun.current !== id) return
+      if ('result' in cover) save(saveCover(draftId, cover.result))
+    }
     setRun({ isActive: false, done: files.length, total: items.length, problems: failed })
   }
   const cancel = () => {

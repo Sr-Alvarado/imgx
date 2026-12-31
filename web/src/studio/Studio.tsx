@@ -2,7 +2,7 @@ import { useAuth } from '@clerk/react'
 import { useEffect, useState } from 'react'
 import { request, type TemplateSummary } from '../api'
 import { EnginePool } from '../engine/pool'
-import { removeDraft } from './draft'
+import { removeCover, removeDraft } from './draft'
 import { Gallery } from './Gallery'
 import { Workspace } from './Workspace'
 import './studio.css'
@@ -44,6 +44,7 @@ export function Studio() {
       templates={templates}
       pool={pool}
       getToken={token}
+      draftId={draftId}
       onImport={async (name, url, page) => {
         await send('POST', '', { name, url, page })
         await load()
@@ -59,7 +60,7 @@ export function Studio() {
       }}
       onRemove={async (name) => {
         await send('DELETE', `/${name}`)
-        await removeDraft(draftId(name)).catch(() => undefined)
+        await Promise.all([removeDraft(draftId(name)), removeCover(draftId(name))]).catch(() => undefined)
         await load()
       }}
       sharing={{

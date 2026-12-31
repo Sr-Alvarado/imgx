@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { TemplateSummary } from '../api'
 import type { EnginePool } from '../engine/pool'
 import { useAttempt } from './Dialog'
+import { loadCover } from './draft'
 import { EditDialog } from './EditDialog'
 import { ImportDialog } from './ImportDialog'
 import { Menu } from './Menu'
@@ -12,6 +13,7 @@ interface GalleryProps {
   templates: TemplateSummary[]
   pool: EnginePool
   getToken: () => Promise<string>
+  draftId: (name: string) => string
   onImport: (name: string, url: string, page: number) => Promise<void>
   onEdit: (name: string, title: string, description: string) => Promise<void>
   onArchive: (name: string, isArchived: boolean) => Promise<void>
@@ -36,12 +38,15 @@ function Flags({ owned, public: isPublic, sharedWith, carousel }: TemplateSummar
   )
 }
 
-function Cover({ template, pool, getToken }: { template: TemplateSummary } & Pick<GalleryProps, 'pool' | 'getToken'>) {
-  const { url, error } = useDrawing(pool, async engine => engine.cover({ token: await getToken(), template: template.name, files: new Map() }), template.name)
+function Cover({ template, pool, getToken, draftId }: { template: TemplateSummary } & Pick<GalleryProps, 'pool' | 'getToken' | 'draftId'>) {
+  const { url, error } = useDrawing(pool, async (engine) => {
+    const last = await loadCover(draftId(template.name)).catch(() => undefined)
+    return last ? { result: last } : engine.cover({ token: await getToken(), template: template.name, files: new Map() })
+  }, template.name)
   return <span className="cover">{url ? <img src={url} alt="" /> : error && 'Sin vista previa'}</span>
 }
 
-export function Gallery({ templates, pool, getToken, onImport, onEdit, onArchive, onRemove, sharing }: GalleryProps) {
+export function Gallery({ templates, pool, getToken, draftId, onImport, onEdit, onArchive, onRemove, sharing }: GalleryProps) {
   const [open, setOpen] = useState<Open>()
   const [isArchiveOpen, setIsArchiveOpen] = useState(false)
   const { error, attempt } = useAttempt()
@@ -60,7 +65,7 @@ export function Gallery({ templates, pool, getToken, onImport, onEdit, onArchive
   const cards = (shown: TemplateSummary[]) => shown.toSorted((a, b) => rank(a) - rank(b)).map(template => (
     <li key={template.name}>
       <a className="tile" href={`#${template.name}`}>
-        <Cover template={template} pool={pool} getToken={getToken} />
+        <Cover template={template} pool={pool} getToken={getToken} draftId={draftId} />
         <Flags {...template} />
         <b>{template.title}</b>
         <small>{template.description}</small>
