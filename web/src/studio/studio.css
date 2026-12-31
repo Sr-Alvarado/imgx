@@ -159,6 +159,7 @@ fieldset { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px 16px 16px
   .preview { grid-row: 2; height: 46dvh; padding: 16px 20px; }
   .data { padding: 24px 20px 60px; }
   .table thead button { opacity: 1; }
+  .posts li > input[type='datetime-local'] { grid-column: 2 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   a.tile .cover, .import .cover { transition: none; }
