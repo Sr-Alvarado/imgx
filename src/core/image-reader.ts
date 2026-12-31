@@ -31,7 +31,6 @@ export const localImages = (cwd: string): ImageReader => async (path) => {
   throw new ImageNotFoundError(path)
 }
 
-/** For data sent by strangers: remote images and the shared backgrounds, never other files of this computer. */
 export const publicImages = (maxBytes: number): ImageReader => async (path) => {
   if (REMOTE.test(path)) {
     return fetchImage(path, maxBytes).catch((err) => {

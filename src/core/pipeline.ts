@@ -26,7 +26,6 @@ export function checkOptions(name: string, template: Template, { only, fit }: Pi
   if (unknown) throw new Error(`Unknown variable to fit "${unknown}": use one of ${textVariables.join(', ')}`)
 }
 
-/** Validates the data and yields each image to draw, one for normal templates and one per slide for carousels. */
 export async function* prepareImages(
   name: string,
   template: Template,

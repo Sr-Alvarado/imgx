@@ -10,7 +10,6 @@ for (const [network, prefix] of [
   ['::', 127], ['64:ff9b::', 96], ['2002::', 16], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8],
 ] as const) privateNetworks.addSubnet(network, prefix, 'ipv6')
 
-/** Makes every fetch of this thread fail when it reaches a private address, also after redirects. */
 export function allowOnlyPublicNetwork(): void {
   const connect = buildConnector({ timeout: 5000 })
   install()
