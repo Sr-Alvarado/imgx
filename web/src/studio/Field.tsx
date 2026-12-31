@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react'
 import { fieldKind, isLeaf, labelOf, unwrap, type FieldSchema, type FormObject, type FormValue } from './data'
+import { isPack, packOf, type ImagePack } from './pack'
 
 const HEX = /^#[\da-f]{6}$/i
 
@@ -10,10 +11,25 @@ interface ControlProps {
   value: FormValue
   placeholder?: string
   onChange: (value: FormValue) => void
-  addImages: (files: File[]) => void
+  /** Returns the name each image gets. */
+  addImages: (files: File[]) => string[]
+}
+
+export function PackControl({ id, label, pack, onChange }: { id?: string; label: string; pack: ImagePack; onChange: (value: FormValue) => void }) {
+  return (
+    <span className="control">
+      <select id={id} aria-label={id ? undefined : `Reparto de ${label}`} title={pack.pack.join('\n')} value={pack.isRandom ? 'random' : 'order'} onChange={event => onChange(packOf(pack.pack, event.target.value === 'random'))}>
+        <option value="random">{pack.pack.length} imágenes, al azar</option>
+        <option value="order">{pack.pack.length} imágenes, en orden</option>
+      </select>
+      {pack.isRandom && <button type="button" className="quiet" aria-label={`Mezclar ${label}`} onClick={() => onChange(packOf(pack.pack, true))}>Mezclar</button>}
+      <button type="button" className="quiet" aria-label={`Quitar las imágenes de ${label}`} onClick={() => onChange(undefined)}>×</button>
+    </span>
+  )
 }
 
 export function Control({ id, label, schema: field, value, placeholder, onChange, addImages }: ControlProps) {
+  if (isPack(value)) return <PackControl id={id} label={label} pack={value} onChange={onChange} />
   const { schema } = unwrap(field)
   const kind = fieldKind(schema)
   const text = (value ?? '') as string
@@ -22,7 +38,7 @@ export function Control({ id, label, schema: field, value, placeholder, onChange
   const hint = placeholder || fallback
 
   if (kind === 'enum' || kind === 'boolean') {
-    const choices = kind === 'boolean' ? [['true', 'Sí'], ['false', 'No']] : schema.enum!.map(option => [option, schema.labels?.[option] ?? option])
+    const choices = kind === 'boolean' ? [['true', 'Sí'], ['false', 'No']] : (schema.enum as string[]).map(option => [option, schema.labels?.[option] ?? option])
     const usual = choices.find(([option]) => option === fallback)?.[1]
     return (
       <select {...shared} onChange={event => onChange(event.target.value)}>
@@ -42,19 +58,20 @@ export function Control({ id, label, schema: field, value, placeholder, onChange
   if (kind === 'image') {
     return (
       <span className="control">
-        <input {...shared} placeholder="Enlace o archivo" onChange={event => onChange(event.target.value)} />
+        <input {...shared} placeholder={placeholder || 'Enlace o archivos'} onChange={event => onChange(event.target.value)} />
         <label className="button quiet">
           Subir
           <input
             type="file"
+            multiple
             accept="image/*,application/pdf"
             aria-label={`Subir ${label}`}
             onChange={(event) => {
               const files = [...event.target.files!]
               event.target.value = ''
               if (!files.length) return
-              addImages(files)
-              onChange(files[0].name)
+              const names = addImages(files)
+              onChange(names.length > 1 ? packOf(names, true) : names[0])
             }}
           />
         </label>
@@ -66,7 +83,8 @@ export function Control({ id, label, schema: field, value, placeholder, onChange
 }
 
 export interface FieldTools {
-  addImages: (files: File[]) => void
+  addImages: ControlProps['addImages']
+  packHint: string
   errorAt: (path: string) => string | undefined
   /** Only for the fields that can have their own column. */
   onVary?: (name: string) => void
@@ -125,6 +143,7 @@ export function Field({ name, path, label, schema: field, isRequired, value, onC
   const notes = (
     <>
       {field.description && <small>{field.description}</small>}
+      {kind === 'image' && <small>{tools.packHint}</small>}
       {nullable && <label className="check"><input type="checkbox" checked={value === null} onChange={event => onChange(event.target.checked ? null : undefined)} /> {field.labels?.null ?? 'No mostrar'}</label>}
       {error && <strong className="error" role="alert">{error}</strong>}
     </>

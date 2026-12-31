@@ -1,11 +1,15 @@
+import type { ImagePack } from './pack'
+
+type SchemaType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null'
+
 export interface FieldSchema {
-  type?: 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null'
+  type?: SchemaType | SchemaType[]
   format?: string
   title?: string
   labels?: Record<string, string>
   description?: string
   default?: unknown
-  enum?: string[]
+  enum?: Array<string | null>
   properties?: Record<string, FieldSchema>
   required?: string[]
   items?: FieldSchema | false
@@ -15,8 +19,8 @@ export interface FieldSchema {
   anyOf?: FieldSchema[]
 }
 
-/** What the form holds: texts at the leaves, null where the person removed a field. */
-export type FormValue = string | null | undefined | FormValue[] | { [name: string]: FormValue }
+/** What the form holds: texts at the leaves, a pack where an image changes by row, null where the person removed a field. */
+export type FormValue = string | null | undefined | ImagePack | FormValue[] | { [name: string]: FormValue }
 export type FormObject = { [name: string]: FormValue }
 
 export type Row = Record<string, string>
@@ -31,6 +35,10 @@ export type FieldKind = 'text' | 'number' | 'boolean' | 'enum' | 'image' | 'colo
 const BOOLEANS: Record<string, boolean> = { true: true, sí: true, si: true, '1': true, false: false, no: false, '0': false }
 
 export function unwrap(schema: FieldSchema): { schema: FieldSchema; nullable: boolean } {
+  if (Array.isArray(schema.type) && schema.type.includes('null')) {
+    const types = schema.type.filter(type => type !== 'null')
+    return { schema: { ...schema, type: types.length === 1 ? types[0] : types, enum: schema.enum?.filter(option => option !== null) }, nullable: true }
+  }
   const options = schema.anyOf?.filter(option => option.type !== 'null')
   return options?.length === 1
     ? { schema: { ...options[0], ...schema, anyOf: undefined }, nullable: true }

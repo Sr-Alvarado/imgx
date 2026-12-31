@@ -7,9 +7,11 @@ import type { FieldProblem, Job, TemplateDetails } from '../engine/worker'
 import { buildData, fieldKind, isEmpty, isLeaf, toForm, labelOf, unwrap, type FieldSchema, type FormObject, type Row, type Table } from './data'
 import { DataTable } from './DataTable'
 import { download } from './download'
+import { loadDraft, removeDraft, saveDraft, saveImages } from './draft'
 import { fieldsOf } from './Field'
 import { describeFailure, FORMAT_NAMES, generate } from './generate'
 import { AS_VARIABLE, matchColumns, Matching, type Matches } from './Matching'
+import { dealImages, isPack } from './pack'
 import { Preview } from './Preview'
 import { fillVariables, readCsv, toCsv, variablesIn, type Sheet } from './table'
 
@@ -19,6 +21,7 @@ const STYLE_KINDS = ['color', 'enum', 'boolean']
 
 interface WorkspaceProps {
   template: TemplateSummary
+  draftId: string
   pool: EnginePool
   getToken: () => Promise<string>
 }
@@ -30,48 +33,80 @@ interface Run {
   problems: Array<{ row: number; problem: string }>
 }
 
+interface Opened {
+  details: TemplateDetails
+  /** The schema as text, to know whether a draft still fits. */
+  fields: string
+  draft?: Awaited<ReturnType<typeof loadDraft>>
+}
+
 const filled = (form: FormObject) => Object.fromEntries(Object.entries(form).filter(([, value]) => !isEmpty(value)))
 const kindOf = (field: FieldSchema) => fieldKind(unwrap(field).schema)
 
 export function Workspace(props: WorkspaceProps) {
-  const { template, pool, getToken } = props
-  const [details, setDetails] = useState<TemplateDetails>()
+  const { template, draftId, pool, getToken } = props
+  const [opened, setOpened] = useState<Opened>()
+  const [round, setRound] = useState(0)
   const [error, setError] = useState<string>()
 
   useEffect(() => {
-    pool.run(async engine => engine.describe({ token: await getToken(), template: template.name, files: new Map() })).then((answer) => {
-      if ('failure' in answer) setError(describeFailure(answer.failure))
-      else setDetails(answer.result)
+    pool.run(async engine => engine.describe({ token: await getToken(), template: template.name, files: new Map() })).then(async (answer) => {
+      if ('failure' in answer) return setError(describeFailure(answer.failure))
+      const fields = JSON.stringify(answer.result.schema)
+      setOpened({ details: answer.result, fields, draft: await loadDraft(draftId, fields).catch(() => undefined) })
     })
     return () => pool.cancel()
   }, [])
 
-  if (details) return <Editor {...props} details={details} />
+  const restart = async () => {
+    await removeDraft(draftId).catch(() => undefined)
+    setOpened({ ...opened!, draft: undefined })
+    setRound(round + 1)
+  }
+
+  if (opened) return <Editor key={round} {...props} {...opened} onRestart={restart} />
   return <main>{error ? <strong className="error" role="alert">{error}</strong> : <p role="status">Abriendo {template.title}…</p>}</main>
 }
 
-function Editor({ template, pool, getToken, details: { schema, example: exampleData, isCarousel, textVariables } }: WorkspaceProps & { details: TemplateDetails }) {
+function Editor({ template, draftId, pool, getToken, details: { schema, example: exampleData, isCarousel, textVariables }, fields: fieldsKey, draft, onRestart }: WorkspaceProps & Opened & { onRestart: () => void }) {
   const fields = schema.properties!
   const required = schema.required ?? []
   const names = Object.keys(fields)
   const [example] = useState(() => toForm(schema, exampleData) as FormObject)
   const isTable = !isCarousel && !required.some(name => ['list', 'tuple'].includes(kindOf(fields[name])))
 
-  const [table, setTable] = useState<Table>(() => ({
+  const [table, setTable] = useState<Table>(() => draft?.table ?? ({
     columns: isTable ? names.filter(name => isLeaf(fields[name]) && (required.includes(name) || (!isEmpty(example[name]) && ROW_KINDS.includes(kindOf(fields[name]))))) : [],
     rows: [{}],
   }))
-  const [extras, setExtras] = useState<Record<string, string>>({})
-  const [fileName, setFileName] = useState('')
-  const [design, setDesign] = useState<FormObject>(() => isTable ? Object.fromEntries(Object.entries(example).filter(([name]) => STYLE_KINDS.includes(kindOf(fields[name])))) : example)
-  const [images, setImages] = useState<Map<string, File>>(new Map())
+  const [extras, setExtras] = useState(draft?.extras ?? {})
+  const [fileName, setFileName] = useState(draft?.fileName ?? '')
+  const [design, setDesign] = useState<FormObject>(() => draft?.design ?? (isTable ? Object.fromEntries(Object.entries(example).filter(([name]) => STYLE_KINDS.includes(kindOf(fields[name])))) : example))
+  const [images, setImages] = useState<Map<string, File>>(draft?.images ?? new Map())
   const [sheet, setSheet] = useState<Sheet>()
   const [chosenRow, setChosenRow] = useState(0)
-  const [format, setFormat] = useState<OutputFormat>('png')
-  const [isFitted, setIsFitted] = useState(false)
+  const [format, setFormat] = useState<OutputFormat>(draft?.format ?? 'png')
+  const [isFitted, setIsFitted] = useState(draft?.isFitted ?? false)
+  const [isUnsaved, setIsUnsaved] = useState(false)
   const [problems, setProblems] = useState<Map<number, FieldProblem[]>>(new Map())
   const [run, setRun] = useState<Run>()
   const currentRun = useRef<symbol>(undefined)
+
+  const isOpening = useRef(true)
+  const writes = useRef(0)
+  const save = (writing: Promise<void>) => {
+    writes.current++
+    writing.then(() => setIsUnsaved(false), () => setIsUnsaved(true)).finally(() => writes.current--)
+  }
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (writes.current) event.preventDefault() }
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [])
+  useEffect(() => {
+    if (isOpening.current) isOpening.current = false
+    else save(saveDraft(draftId, { fields: fieldsKey, table, extras, design, fileName, format, isFitted }))
+  }, [table, extras, design, fileName, format, isFitted])
 
   const { columns, rows } = table
   const columnFields: Record<string, FieldSchema> = { ...fields, ...Object.fromEntries(Object.entries(extras).map(([key, title]) => [key, { type: 'string', title }])) }
@@ -79,9 +114,31 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
   const selected = Math.min(chosenRow, rows.length - 1)
   const fit = isFitted ? textVariables : []
   const job = async (): Promise<Job> => ({ token: await getToken(), template: template.name, files: images })
-  const addImages = (files: File[]) => setImages(previous => new Map([...previous, ...files.map(file => [file.name, file] as const)]))
+  const addImages = (files: File[]) => {
+    const known = new Map(images)
+    const added = files.map((file) => {
+      const isTaken = (name: string) => known.has(name) && (known.get(name)!.size !== file.size || known.get(name)!.lastModified !== file.lastModified)
+      let name = file.name
+      for (let copy = 2; isTaken(name); copy++) name = `${copy}-${file.name}`
+      known.set(name, file)
+      return name
+    })
+    setImages(known)
+    save(saveImages(draftId, added.map(name => [name, known.get(name)!])))
+    return added
+  }
+  const replaceImages = (files: File[]) => {
+    const named = files.map((file): [string, File] => [file.name, file])
+    setImages(new Map([...images, ...named]))
+    save(saveImages(draftId, named))
+  }
   const valuesOf = (row: Row, index: number): Array<[string, string]> => [['fila', String(index + 1)], ...columns.flatMap((column): Array<[string, string]> => [[column, row[column] ?? ''], [titleOf(column), row[column] ?? '']])]
-  const dataOf = (row: Row, index: number) => buildData(schema, isTable ? fillVariables({ ...design, ...row }, valuesOf(row, index)) : design)
+  const cellsOf = (row: Row) => Object.fromEntries(Object.entries(row).filter(([name, value]) => value || !(isPack(design[name]))))
+  const formData = (form: FormObject, row: Row, index: number) => {
+    const dealt = dealImages(form, index)
+    return buildData(schema, isTable ? fillVariables(dealt, valuesOf(row, index)) : dealt)
+  }
+  const dataOf = (row: Row, index: number) => formData(isTable ? { ...design, ...cellsOf(row) } : design, row, index)
   const used = rows.flatMap((row, index) => !isTable || !isEmpty(row) ? [{ index, row, data: dataOf(row, index) }] : [])
 
   const check = async () => {
@@ -110,16 +167,17 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
     : design
 
   const vary = (name: string) => {
-    const value = (design[name] ?? '') as string
+    const pack = isPack(design[name]) ? design[name] : undefined
+    const value = pack ? '' : (design[name] ?? '') as string
     setTable({ columns: [...names, ...Object.keys(extras)].filter(field => field === name || columns.includes(field)), rows: rows.map(row => isEmpty(row) ? row : { ...row, [name]: value }) })
-    setDesign({ ...design, [name]: undefined })
+    setDesign({ ...design, [name]: pack })
   }
   const removeColumn = (key: string) => {
     setExtras(({ [key]: _, ...others }) => others)
     setTable({ columns: columns.filter(column => column !== key), rows: rows.map(({ [key]: _, ...row }) => row) })
   }
   const fix = (name: string) => {
-    setDesign({ ...design, [name]: rows[selected][name] })
+    setDesign({ ...design, [name]: rows[selected][name] || design[name] })
     removeColumn(name)
   }
   const addColumn = () => {
@@ -135,7 +193,7 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
       columns: [...names.filter(name => columns.includes(name) || matches.includes(name)), ...Object.keys(added)],
       rows: lines.map(cells => Object.fromEntries(keys.flatMap((key, index) => key ? [[key, cells[index] ?? '']] : []))),
     })
-    setDesign(Object.fromEntries(Object.entries(design).filter(([name]) => !matches.includes(name))))
+    setDesign(Object.fromEntries(Object.entries(design).filter(([name, value]) => !matches.includes(name) || isPack(value))))
     setChosenRow(0)
     setSheet(undefined)
   }
@@ -180,6 +238,7 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
   const designProblems = [...problems.values()].flat().filter(({ path }) => !columns.includes(path))
   const tools = {
     addImages,
+    packHint: isTable ? 'Si subes varias, cada fila usa una' : 'Si subes varias, se usa una al azar',
     errorAt: (path: string) => designProblems.find(problem => problem.path === path)?.message,
     onVary: isTable ? vary : undefined,
   }
@@ -193,6 +252,8 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
       <div className="bar">
         <a href="#">‹ Plantillas</a>
         <h1>{template.title}</h1>
+        {isUnsaved && <span className="error" role="status">Este navegador no pudo guardar tu progreso</span>}
+        {!run?.isActive && <button type="button" className="link" onClick={() => confirm('¿Borrar lo que llenaste en esta plantilla?') && onRestart()}>Empezar de nuevo</button>}
         {run?.isActive
           ? (
               <div className="output">
@@ -236,13 +297,13 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
                   {columns.some(name => kindOf(columnFields[name]) === 'image') && (
                     <label className="button quiet">
                       Subir imágenes{images.size > 0 && ` (${images.size})`}
-                      <input type="file" multiple accept="image/*,application/pdf" onChange={(event) => { addImages([...event.target.files!]); event.target.value = '' }} />
+                      <input type="file" multiple accept="image/*,application/pdf" onChange={(event) => { replaceImages([...event.target.files!]); event.target.value = '' }} />
                     </label>
                   )}
                   <button type="button" className="quiet" onClick={() => download(toCsv(table, columns.map(titleOf)), `${template.name}.csv`)}>Descargar CSV</button>
                 </div>
               </div>
-              <DataTable table={table} fields={columnFields} extras={extras} onRename={(key, title) => setExtras({ ...extras, [key]: title })} onRemoveColumn={removeColumn} onAddColumn={addColumn} example={example} selected={selected} problems={problems} onChange={setTable} onSelect={setChosenRow} onFix={fix} addImages={addImages} />
+              <DataTable table={table} fields={columnFields} extras={extras} onRename={(key, title) => setExtras({ ...extras, [key]: title })} onRemoveColumn={removeColumn} onAddColumn={addColumn} example={example} selected={selected} problems={problems} onChange={setTable} onSelect={setChosenRow} onFix={fix} design={design} onPack={(column, pack) => setDesign({ ...design, [column]: pack })} addImages={addImages} />
               {columns.length > 0 && <p className="hint">Para usar una columna dentro de un texto, escribe su nombre entre llaves: <code>{`Hola {{${titleOf(columns.at(-1)!)}}}`}</code></p>}
             </section>
           )}
@@ -268,7 +329,7 @@ function Editor({ template, pool, getToken, details: { schema, example: exampleD
       <Preview
         pool={pool}
         job={job}
-        data={buildData(schema, isTable ? fillVariables(shownForm, valuesOf(rows[selected], selected)) : shownForm)}
+        data={formData(shownForm, rows[selected], selected)}
         images={[...images].map(([name, { size, lastModified }]) => `${name} ${size} ${lastModified}`)}
         fit={fit}
         isCarousel={isCarousel}

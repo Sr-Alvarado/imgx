@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import type { FieldProblem } from '../engine/worker'
-import { fieldKind, labelOf, unwrap, type FieldSchema, type FormObject, type Table } from './data'
-import { Control } from './Field'
+import { fieldKind, labelOf, unwrap, type FieldSchema, type FormObject, type FormValue, type Table } from './data'
+import { Control, PackControl } from './Field'
+import { imageFor, isPack } from './pack'
 import { emptyRow, isSpreadsheet, pasteCells } from './table'
 
 const PAGE = 100
@@ -20,10 +21,13 @@ interface DataTableProps {
   onRename: (column: string, title: string) => void
   onRemoveColumn: (column: string) => void
   onAddColumn: () => void
-  addImages: (files: File[]) => void
+  /** The images that fill the empty cells of a column. */
+  design: FormObject
+  onPack: (column: string, pack: FormValue) => void
+  addImages: (files: File[]) => string[]
 }
 
-export function DataTable({ table, fields, example, selected, problems, onChange, onSelect, onFix, extras, onRename, onRemoveColumn, onAddColumn, addImages }: DataTableProps) {
+export function DataTable({ table, fields, example, selected, problems, onChange, onSelect, onFix, extras, onRename, onRemoveColumn, onAddColumn, design, onPack, addImages }: DataTableProps) {
   const [shown, setShown] = useState(PAGE)
   const { columns, rows } = table
 
@@ -59,11 +63,14 @@ export function DataTable({ table, fields, example, selected, problems, onChange
               <tr key={rowIndex} aria-current={rowIndex === selected || undefined} onFocus={() => onSelect(rowIndex)} onClick={() => onSelect(rowIndex)}>
                 <th scope="row">{rowIndex + 1}</th>
                 {columns.map((column, columnIndex) => {
+                  const pack = design[column]
+                  const kind = fieldKind(unwrap(fields[column]).schema)
+                  const hint = kind === 'image' ? isPack(pack) && imageFor(pack, rowIndex) : rowIndex === 0 && example[column]
                   const problem = problems.get(rowIndex)?.find(({ path }) => path === column)
                   return (
                     <td
                       key={column}
-                      data-kind={fieldKind(unwrap(fields[column]).schema)}
+                      data-kind={kind}
                       data-error={problem ? '' : undefined}
                       onPaste={(event) => {
                         const text = event.clipboardData.getData('text')
@@ -76,8 +83,8 @@ export function DataTable({ table, fields, example, selected, problems, onChange
                         label={`${labelOf(column, fields[column])}, fila ${rowIndex + 1}`}
                         schema={fields[column]}
                         value={row[column]}
-                        placeholder={rowIndex === 0 && typeof example[column] === 'string' ? example[column] : ''}
-                        onChange={value => onChange({ columns, rows: rows.with(rowIndex, { ...row, [column]: value as string }) })}
+                        placeholder={typeof hint === 'string' ? hint : ''}
+                        onChange={value => isPack(value) ? onPack(column, value) : onChange({ columns, rows: rows.with(rowIndex, { ...row, [column]: value as string }) })}
                         addImages={addImages}
                       />
                       {problem && <strong className="error">{problem.message}</strong>}
@@ -90,6 +97,11 @@ export function DataTable({ table, fields, example, selected, problems, onChange
           </tbody>
         </table>
       </div>
+      {columns.map((column) => {
+        const pack = design[column]
+        const label = labelOf(column, fields[column])
+        return isPack(pack) && <div className="pack" key={column}><span>{label}, en las celdas vacías</span><PackControl label={label} pack={pack} onChange={value => onPack(column, value)} /></div>
+      })}
       <div className="actions">
         <button type="button" className="quiet" onClick={() => { onChange({ columns, rows: [...rows, emptyRow(columns)] }); onSelect(rows.length); setShown(Math.max(shown, rows.length + 1)) }}>+ Añadir fila</button>
         <button type="button" className="quiet" onClick={onAddColumn}>+ Añadir columna</button>
