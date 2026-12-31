@@ -5,12 +5,10 @@ import { z } from 'zod'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
 import { loadTemplate } from '../core/template-loader.js'
-import { validateData } from '../core/schema-validator.js'
-import { loadFonts } from '../core/font-loader.js'
-import { processImages } from '../core/image-processor.js'
-import { render } from '../core/renderer.js'
+import { localImages } from '../core/image-reader.js'
+import { checkOptions, drawImage, prepareImages, type ReadyImage } from '../core/pipeline.js'
 import { writeOutput } from '../core/output-writer.js'
-import { loadSlides, parseSlideNumbers, slideOutput } from '../core/carousel.js'
+import { parseSlideNumbers, slideOutput } from '../core/carousel.js'
 import { setLoggerOptions, success, error, warning, verbose, info } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
 import { parseJson, readJson } from '../utils/json.js'
@@ -18,7 +16,7 @@ import { StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
 import { printFields } from '../utils/print-fields.js'
 import { parseSetString } from '../utils/set-parser.js'
-import { OUTPUT_FORMATS, type ImageTemplate, type OutputFormat } from '../types/index.js'
+import { OUTPUT_FORMATS, type OutputFormat } from '../types/index.js'
 
 const STDIN_TIMEOUT_MS = 5000
 const MAX_RESOLUTION = 4096
@@ -176,9 +174,6 @@ export default defineCommand({
       verbose(`Template loaded: ${template.config.name}`)
 
       const isCarousel = 'slides' in template
-      if (!isCarousel && args.only !== undefined) throw new Error(`--only needs a carousel template and "${templateName}" renders one image`)
-      const textVariables = isCarousel ? undefined : template.textVariables
-      if (args.fit !== undefined && !textVariables) throw new Error(`--fit needs a Canva template and "${templateName}" is not one`)
       const only = args.only === undefined ? undefined : parseSlideNumbers(args.only)
 
       if (args.helpFields) {
@@ -211,8 +206,7 @@ export default defineCommand({
       }).values as { set?: string[]; fit?: string[] }
       const setArgs = setValues?.flatMap(parseSetString)
       const fit = fitValues?.flatMap(value => value.split(',')) ?? []
-      const unknownFit = fit.find(variable => !textVariables!.includes(variable))
-      if (unknownFit) throw new Error(`Unknown --fit variable "${unknownFit}": use one of ${textVariables!.join(', ')}`)
+      checkOptions(templateName!, template, { only, fit })
 
       if (!args.batch && !rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
@@ -224,10 +218,10 @@ export default defineCommand({
       if (!OUTPUT_FORMATS.includes(defaultFormat)) {
         throw new Error(`Unknown format "${defaultFormat}": use one of ${OUTPUT_FORMATS.join(', ')}`)
       }
-      const fontsDir = resolvePath(cwd, config.fonts)
+      const options = { templatesDir: config.templates, fontsDir: resolvePath(cwd, config.fonts), readImage: localImages(cwd), set: setArgs, only, fit }
       const checkedTemplates = new Set<string>()
 
-      const renderImage = async (name: string, template: ImageTemplate, validatedData: Record<string, unknown>, output: string) => {
+      const renderImage = async ({ name, template, data }: ReadyImage, output: string) => {
         const format = args.format
           ? defaultFormat
           : OUTPUT_FORMATS.find(f => output.toLowerCase().endsWith(`.${f}`)) ?? defaultFormat
@@ -235,17 +229,13 @@ export default defineCommand({
           checkResolution(template.config.width, template.config.height)
           checkedTemplates.add(name)
         }
-        const fonts = await loadFonts(template.config.fonts, fontsDir)
-
-        const processedData = await processImages(validatedData, cwd)
-        verbose('Images processed')
         const outputPath = resolvePath(cwd, output)
 
         if (args.dryRun) {
           if (args.json) {
             console.log(JSON.stringify({
               template: name,
-              data: processedData,
+              data,
               resolution: { width: template.config.width, height: template.config.height },
               format,
               output: outputPath,
@@ -256,7 +246,7 @@ export default defineCommand({
             console.log(`Format: ${format}`)
             console.log(`Output: ${outputPath}`)
             console.log(`Data:`)
-            for (const [key, value] of Object.entries(processedData)) {
+            for (const [key, value] of Object.entries(data)) {
               const display = typeof value === 'string' && value.startsWith('data:')
                 ? '<base64 image>'
                 : JSON.stringify(value)
@@ -270,17 +260,7 @@ export default defineCommand({
         const start = performance.now()
         verbose('Rendering...')
 
-        const buffer = await render({
-          Component: template.Component,
-          data: processedData,
-          width: template.config.width,
-          height: template.config.height,
-          fonts,
-          format,
-          trim: template.config.trim,
-          scale: template.config.scale,
-          fit,
-        })
+        const buffer = await drawImage({ template, data }, format, options)
 
         verbose(`Render complete (${(performance.now() - start).toFixed(0)}ms)`)
 
@@ -307,12 +287,9 @@ export default defineCommand({
       }
 
       const renderEntry = async (data: Record<string, unknown>, output: string) => {
-        if (!('slides' in template)) await loadFonts(template.config.fonts, fontsDir)
-        const validatedData = await validateData(template.schema, data, setArgs)
-        verbose('Data validated')
-        if (!('slides' in template)) return renderImage(templateName!, template, validatedData, output)
-        for (const slide of await loadSlides(template, validatedData, config.templates, fontsDir, only)) {
-          await renderImage(slide.name, slide.template, slide.data, slideOutput(output, slide.number))
+        for await (const image of prepareImages(templateName!, template, data, options)) {
+          verbose('Data and images ready')
+          await renderImage(image, image.number ? slideOutput(output, image.number) : output)
         }
       }
 

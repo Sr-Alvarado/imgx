@@ -1,12 +1,9 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import sharp from 'sharp'
-import { fileExists, resolvePath } from '../utils/paths.js'
-import { ImageNotFoundError, ImageCorruptError } from '../utils/errors.js'
+import { ImageCorruptError } from '../utils/errors.js'
 import { warning } from '../utils/logger.js'
 import { ImageSource } from './image-field.js'
+import type { ImageReader } from './image-reader.js'
 import { isPdf, pdfToSvg } from './pdf-input.js'
-import { globalBackgroundsDir } from './xdg.js'
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024
 const SUPPORTED_FORMATS = ['jpg', 'jpeg', 'png', 'svg']
@@ -22,33 +19,8 @@ function getMimeType(format: string): string {
   return map[format] ?? 'image/png'
 }
 
-function isUrl(path: string): boolean {
-  return path.startsWith('http://') || path.startsWith('https://')
-}
-
-async function fetchImage(url: string): Promise<Buffer> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 10000)
-  try {
-    const response = await fetch(url, { signal: controller.signal })
-    if (!response.ok) throw new ImageNotFoundError(url)
-    return Buffer.from(await response.arrayBuffer())
-  } finally {
-    clearTimeout(timeout)
-  }
-}
-
-async function processSingleImage(value: string, cwd: string): Promise<string> {
-  let buffer: Buffer
-
-  if (isUrl(value)) {
-    buffer = await fetchImage(value)
-  } else {
-    let fullPath = resolvePath(cwd, value)
-    if (!(await fileExists(fullPath))) fullPath = resolvePath(globalBackgroundsDir, value)
-    if (!(await fileExists(fullPath))) throw new ImageNotFoundError(value)
-    buffer = await readFile(fullPath)
-  }
+async function processSingleImage(value: string, readImage: ImageReader): Promise<string> {
+  let buffer = await readImage(value)
 
   if (isPdf(buffer)) {
     return `data:image/svg+xml;base64,${(await pdfToSvg(buffer, value)).toString('base64')}`
@@ -71,8 +43,7 @@ async function processSingleImage(value: string, cwd: string): Promise<string> {
       buffer = result.data
       format = result.info.format
     }
-  } catch (err: any) {
-    if (err.code === 'IMAGE_NOT_FOUND') throw err
+  } catch {
     throw new ImageCorruptError(value)
   }
 
@@ -81,11 +52,11 @@ async function processSingleImage(value: string, cwd: string): Promise<string> {
   return `data:${mime};base64,${base64}`
 }
 
-export async function processImages(value: any, cwd: string): Promise<any> {
-  if (value instanceof ImageSource) return processSingleImage(value.path, cwd)
-  if (Array.isArray(value)) return Promise.all(value.map(entry => processImages(entry, cwd)))
+export async function processImages(value: any, readImage: ImageReader): Promise<any> {
+  if (value instanceof ImageSource) return processSingleImage(value.path, readImage)
+  if (Array.isArray(value)) return Promise.all(value.map(entry => processImages(entry, readImage)))
   if (!value || typeof value !== 'object') return value
   return Object.fromEntries(await Promise.all(
-    Object.entries(value).map(async ([key, entry]) => [key, await processImages(entry, cwd)]),
+    Object.entries(value).map(async ([key, entry]) => [key, await processImages(entry, readImage)]),
   ))
 }

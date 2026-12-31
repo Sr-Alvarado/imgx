@@ -18,6 +18,7 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
+    "start": "node dist/server.js",
     "lint": "tsc --noEmit"
   },
   "engines": {
@@ -42,18 +43,23 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.9.0",
+    "@clerk/backend": "^3.41.0",
+    "@hono/node-server": "^2.2.0",
     "@resvg/resvg-js": "^2.6.2",
     "@shuding/opentype.js": "1.4.0-beta.0",
     "@xmldom/xmldom": "^0.9.12",
     "citty": "^0.2.2",
     "cosmiconfig": "^10.0.1",
+    "hono": "^5.0.7",
     "jiti": "^2.7.0",
     "pdfkit": "^0.21.0",
     "picocolors": "^1.1.1",
+    "piscina": "^5.4.0",
     "satori": "^0.64.3",
     "sharp": "^0.35.6",
     "strip-json-comments": "^5.1.0",
     "svg-to-pdfkit": "^0.1.8",
+    "undici": "^8.14.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

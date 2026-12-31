@@ -1,6 +1,7 @@
 import { defineCommand } from 'citty'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
+import { describeTemplate } from '../core/describe-template.js'
 import { loadTemplate } from '../core/template-loader.js'
 import { error } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
@@ -30,18 +31,8 @@ export default defineCommand({
       const templatesDir = resolvePath(cwd, config.templates)
       const template = await loadTemplate(args.template, templatesDir)
 
-      const fields = extractFields(template.schema)
-
       if (args.json) {
-        console.log(JSON.stringify({
-          name: template.config.name,
-          description: template.config.description,
-          ...('slides' in template ? { carousel: true } : {
-            resolution: { width: template.config.width, height: template.config.height },
-            fonts: template.config.fonts,
-          }),
-          fields,
-        }, null, 2))
+        console.log(JSON.stringify(describeTemplate(template), null, 2))
       } else {
         console.log(`${pc.cyan('Template')}: ${template.config.name}`)
         console.log(`${pc.cyan('Description')}: ${template.config.description}`)
@@ -53,7 +44,7 @@ export default defineCommand({
         }
         console.log('')
         console.log(pc.cyan('Fields:'))
-        printFields(fields)
+        printFields(extractFields(template.schema))
       }
     } catch (err: any) {
       error(err.message)
