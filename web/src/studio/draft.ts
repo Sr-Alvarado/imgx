@@ -1,6 +1,7 @@
 import { createStore, del, delMany, get, getMany, keys, set, setMany } from 'idb-keyval'
 import type { OutputFormat } from '../../../src/types'
 import type { FormObject, Table } from './data'
+import type { PostForm } from './post'
 
 /** What the person filled in a template. It lives in their browser and never reaches the server. */
 export interface Draft {
@@ -12,6 +13,7 @@ export interface Draft {
   fileName: string
   format: OutputFormat
   isFitted: boolean
+  post: PostForm
 }
 
 const store = createStore('imgx', 'drafts')

@@ -1,0 +1,11 @@
+---
+import Page from '../layouts/Page.astro'
+import { PrivateSettings } from '../settings/PrivateSettings'
+---
+
+<Page title="Configuración | imgx">
+  <main class="account">
+    <h1>Configuración</h1>
+    <PrivateSettings client:only="react"><p slot="fallback" role="status">Cargando…</p></PrivateSettings>
+  </main>
+</Page>

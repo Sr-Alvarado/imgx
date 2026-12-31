@@ -5,13 +5,13 @@ import { describeError } from '../engine/messages'
 /** Runs one request at a time and keeps the reason when it fails. */
 export function useAttempt() {
   const [status, setStatus] = useState<{ isBusy: boolean; error?: string }>({ isBusy: false })
-  const attempt = async (action: () => Promise<void>) => {
+  const attempt = async (action: () => Promise<void>, reasons: Record<string, string> = {}) => {
     setStatus({ isBusy: true })
     try {
       await action()
       setStatus({ isBusy: false })
     } catch (err) {
-      setStatus({ isBusy: false, error: err instanceof ApiError ? describeError(err) : 'No hay conexión con el servidor' })
+      setStatus({ isBusy: false, error: reasons[(err as Error).message] ?? (err instanceof ApiError ? describeError(err) : 'No hay conexión con el servidor') })
     }
   }
   return { ...status, attempt }

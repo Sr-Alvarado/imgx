@@ -1,0 +1,11 @@
+---
+import Page from '../layouts/Page.astro'
+import { PrivatePosts } from '../posts/PrivatePosts'
+---
+
+<Page title="Publicaciones | imgx">
+  <main class="account">
+    <h1>Publicaciones</h1>
+    <PrivatePosts client:only="react"><p slot="fallback" role="status">Cargando…</p></PrivatePosts>
+  </main>
+</Page>

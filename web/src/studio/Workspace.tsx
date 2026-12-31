@@ -9,10 +9,12 @@ import { DataTable } from './DataTable'
 import { download } from './download'
 import { loadDraft, removeDraft, saveCover, saveDraft, saveImages } from './draft'
 import { fieldsOf } from './Field'
-import { describeFailure, FORMAT_NAMES, generate } from './generate'
+import { describeFailure, FORMAT_NAMES, generate, type Item } from './generate'
 import { AS_VARIABLE, matchColumns, Matching, type Matches } from './Matching'
 import { dealImages, isPack } from './pack'
+import { EMPTY_POST, type PostForm } from './post'
 import { Preview } from './Preview'
+import { PublishStep, type DrawnRow } from './PublishStep'
 import { fillVariables, readCsv, toCsv, variablesIn, type Sheet } from './table'
 
 const CHECK_PAUSE_MS = 250
@@ -87,6 +89,9 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
   const [chosenRow, setChosenRow] = useState(0)
   const [format, setFormat] = useState<OutputFormat>(draft?.format ?? 'png')
   const [isFitted, setIsFitted] = useState(draft?.isFitted ?? false)
+  const [post, setPost] = useState<PostForm>(draft?.post ?? EMPTY_POST)
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [drawnRows, setDrawnRows] = useState<DrawnRow[]>()
   const [isUnsaved, setIsUnsaved] = useState(false)
   const [problems, setProblems] = useState<Map<number, FieldProblem[]>>(new Map())
   const [run, setRun] = useState<Run>()
@@ -105,8 +110,8 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
   }, [])
   useEffect(() => {
     if (isOpening.current) isOpening.current = false
-    else save(saveDraft(draftId, { fields: fieldsKey, table, extras, design, fileName, format, isFitted }))
-  }, [table, extras, design, fileName, format, isFitted])
+    else save(saveDraft(draftId, { fields: fieldsKey, table, extras, design, fileName, format, isFitted, post }))
+  }, [table, extras, design, fileName, format, isFitted, post])
 
   const { columns, rows } = table
   const columnFields: Record<string, FieldSchema> = { ...fields, ...Object.fromEntries(Object.entries(extras).map(([key, title]) => [key, { type: 'string', title }])) }
@@ -210,6 +215,15 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
     return column ? row[column] : rows.length > 1 ? `${template.name} ${index + 1}` : template.name
   }
   const unknownInName = variablesIn(fillVariables(fileName, valuesOf({}, 0)))
+  const itemsWithout = (found: Map<number, FieldProblem[]>): Item[] => used.filter(({ index }) => !found.has(index)).map(({ index, row, data }) => ({ row: index + 1, name: nameOf(row, index), data }))
+  const preparePosts = async () => {
+    setDrawnRows(undefined)
+    setIsPublishing(true)
+    const items = itemsWithout(await check())
+    const { files } = await generate(pool, { job, isCarousel, items, format: 'jpg', fit, onDone: () => undefined })
+    const byRow = Map.groupBy(files, ({ row }) => row)
+    setDrawnRows(items.flatMap(({ row, name }) => byRow.has(row) ? [{ row, name, images: byRow.get(row)!.map(({ input }) => input) }] : []))
+  }
   const start = async () => {
     const id = Symbol()
     currentRun.current = id
@@ -217,7 +231,7 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
     const found = await check()
     if (currentRun.current !== id) return
     setProblems(found)
-    const items = used.filter(({ index }) => !found.has(index)).map(({ index, row, data }) => ({ row: index + 1, name: nameOf(row, index), data }))
+    const items = itemsWithout(found)
     setRun({ isActive: true, done: 0, total: items.length, problems: [] })
     const { files, problems: failed } = await generate(pool, {
       job, isCarousel, items, format, fit,
@@ -253,6 +267,20 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
   const more = designNames.filter(name => !main.includes(name))
   const render = (shown: string[]) => <div className="fields">{fieldsOf(schema, '', design, setDesign, tools, shown)}</div>
 
+  if (isPublishing) {
+    return (
+      <PublishStep
+        title={template.title}
+        rows={drawnRows}
+        isCarousel={isCarousel}
+        form={post}
+        onForm={setPost}
+        valuesOf={row => valuesOf(rows[row - 1], row - 1)}
+        columnTitles={columns.map(titleOf)}
+        onBack={() => setIsPublishing(false)}
+      />
+    )
+  }
   return (
     <main className="workspace">
       <div className="bar">
@@ -273,6 +301,7 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
                 {problems.size > 0 && isTable && <span className="error" role="status">{problems.size === 1 ? '1 fila por corregir' : `${problems.size} filas por corregir`}</span>}
                 <select aria-label="Formato" value={format} title={format === 'pdf' ? 'El PDF no dibuja sombras ni filtros' : undefined} onChange={event => setFormat(event.target.value as OutputFormat)}>{FORMAT_NAMES.map(option => <option key={option} value={option}>{option.toUpperCase()}</option>)}</select>
                 <button type="button" disabled={!ready || unknownInName.length > 0} onClick={start}>{isCarousel ? 'Descargar carrusel' : ready > 1 ? `Descargar ${ready} imágenes` : 'Descargar imagen'}</button>
+                <button type="button" className="quiet" disabled={!ready} onClick={preparePosts}>Publicar</button>
               </div>
             )}
       </div>

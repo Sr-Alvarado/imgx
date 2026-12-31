@@ -1,5 +1,5 @@
-import { connect } from '@tursodatabase/serverless'
 import type { CanvaTemplateDocument } from '../core/canva-template.js'
+import type { Database } from './database.js'
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS templates (
@@ -31,11 +31,7 @@ export interface Share {
 }
 
 /** `details`, `shares` and `archived` also hold the templates of the engine, whose owner is the administrator. */
-export async function templateStore(url: string, authToken: string) {
-  const query = (sql: string, ...values: string[]) => connect({ url, authToken }).all(sql, ...values)
-  const change = (...statements: Array<[sql: string, ...args: string[]]>) =>
-    connect({ url, authToken }).batch(statements.map(([sql, ...args]) => ({ sql, args })), 'immediate')
-
+export async function templateStore({ query, change }: Database) {
   await change(...TABLES.map((sql): [string] => [sql]))
 
   return {

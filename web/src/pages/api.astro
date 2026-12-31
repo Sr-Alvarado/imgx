@@ -1,5 +1,5 @@
 ---
-import { CanvaExample, Example } from '../Example'
+import { CanvaExample, Example, PostExample } from '../Example'
 import Page from '../layouts/Page.astro'
 import { PrivateKeys } from '../Session'
 ---
@@ -19,6 +19,12 @@ import { PrivateKeys } from '../Session'
     <p>
       Comparte el diseño con cualquiera que tenga el enlace. Cada <code>{'{{variable}}'}</code> escrita en un texto será un campo.
       Tus plantillas son solo tuyas hasta que las compartas desde Generar, y se borran con <code>DELETE /v1/templates/mi-diseno</code>.
+    </p>
+    <h2>Publicar en Instagram</h2>
+    <PostExample />
+    <p>
+      Necesitas el permiso y tu cuenta conectada en <a href="/configuracion">Configuración</a>. Sin <code>scheduledFor</code> sale al momento,
+      y con <code>"kind": "story"</code> va como historia. <code>GET /v1/posts</code> dice cómo va cada uno.
     </p>
   </main>
 </Page>

@@ -40,7 +40,7 @@ export async function generate(pool: EnginePool, { job, isCarousel, items, forma
     const plan = isCarousel ? await pool.run(async engine => engine.slides(await job(), data)) : { result: [undefined] }
     const drawn = 'failure' in plan ? [plan] : await Promise.all(plan.result.map(async (slide) => {
       const answer = await pool.run(async engine => engine.draw(await job(), data, format, fit, slide))
-      return 'failure' in answer ? answer : { name: `${name}${slide ? `-${slide}` : ''}.${format}`, input: new Blob([answer.result], { type: FORMATS[format] }) }
+      return 'failure' in answer ? answer : { row, name: `${name}${slide ? `-${slide}` : ''}.${format}`, input: new Blob([answer.result], { type: FORMATS[format] }) }
     }))
     onDone()
     return drawn.map(image => 'failure' in image ? { row, problem: describeFailure(image.failure) } : image)

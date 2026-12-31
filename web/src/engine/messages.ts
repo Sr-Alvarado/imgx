@@ -14,12 +14,21 @@ const MESSAGES: Record<string, string> = {
   PERSON_NOT_FOUND: 'Ese correo no tiene una cuenta aprobada en imgx',
   SHARED_WITH_YOURSELF: 'Esa plantilla ya es tuya',
   PERSON_HAS_NAME: 'Esa persona ya tiene otra plantilla con el mismo nombre',
+  POSTING_NOT_ALLOWED: 'Tu cuenta no tiene permiso para publicar en Instagram',
+  PUBLISHER_MISSING: 'Guarda tu clave de Zernio en Configuración',
+  PUBLISHER_KEY_INVALID: 'Zernio no acepta esa clave',
+  PUBLISHER_FAILED: 'Zernio respondió con un error',
+  ACCOUNT_MISSING: 'Elige tu cuenta de Instagram en Configuración',
+  ACCOUNT_NOT_FOUND: 'Esa cuenta de Instagram ya no está conectada',
+  WRONG_IMAGE_COUNT: 'Una historia lleva una imagen y un post, 20 como máximo',
+  POST_ALREADY_SENT: 'Ese post ya se envió y no se puede cambiar',
+  POST_INTERRUPTED: 'El servidor se detuvo mientras lo enviaba. Mira en Instagram si salió antes de repetirlo',
   INVALID_REQUEST: 'Revisa lo que escribiste',
   UNAUTHORIZED: 'Tu sesión terminó. Vuelve a entrar',
   INTERNAL: 'Falló el servidor. Inténtalo de nuevo',
 }
 
-const DETAILED = ['IMAGE_NOT_FOUND', 'IMAGE_CORRUPT', 'PDF_UNREADABLE', 'CANVA_UNSUPPORTED']
+const DETAILED = ['IMAGE_NOT_FOUND', 'IMAGE_CORRUPT', 'PDF_UNREADABLE', 'CANVA_UNSUPPORTED', 'PUBLISHER_FAILED']
 
 export function describeError({ code, message }: Pick<ApiFailure, 'code' | 'message'>): string {
   const text = MESSAGES[code]

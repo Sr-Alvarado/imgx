@@ -20,20 +20,24 @@ import { isPdf, pdfToSvg } from '../core/pdf-input.js'
 import { openTemplate } from '../core/template.js'
 import { OUTPUT_FORMATS } from '../types/index.js'
 import { CanvaPageNotFoundError, FontNotFoundError, TemplateNotFoundError } from '../utils/errors.js'
+import { createCipher } from './cipher.js'
+import { openDatabase } from './database.js'
 import { requestFailure, type Failure } from './failure.js'
+import { postStore } from './post-store.js'
+import { startPosting } from './posting.js'
+import { postingRoutes } from './posting-routes.js'
 import { allowOnlyPublicNetwork } from './public-network.js'
+import { PublisherError } from './publisher.js'
+import { failure, parse, readJson, type Env } from './request.js'
 import { templateStore } from './template-store.js'
 import type { RenderedImage, RenderTask } from './worker.js'
-
-interface Env {
-  Variables: { owner: string }
-}
+import { zernio } from './zernio.js'
 
 const CONTENT_TYPES = { png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg', webp: 'image/webp', pdf: 'application/pdf' }
 
 const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff' }
 
-const env = z.object({ PORT: z.coerce.number().default(3000), CLERK_SECRET_KEY: z.string().min(1), TURSO_DATABASE_URL: z.string().min(1), TURSO_AUTH_TOKEN: z.string().min(1), WEB_ORIGIN: z.url(), ADMIN_ID: z.string().min(1), PUBLIC_TEMPLATES: z.string().transform(names => names.split(',')) }).parse(process.env)
+const env = z.object({ PORT: z.coerce.number().default(3000), CLERK_SECRET_KEY: z.string().min(1), TURSO_DATABASE_URL: z.string().min(1), TURSO_AUTH_TOKEN: z.string().min(1), WEB_ORIGIN: z.url(), API_ORIGIN: z.url(), ENCRYPTION_KEY: z.base64().transform(key => Buffer.from(key, 'base64')).refine(key => key.length === 32), ADMIN_ID: z.string().min(1), PUBLIC_TEMPLATES: z.string().transform(names => names.split(',')) }).parse(process.env)
 const query = z.object({
   format: z.enum(OUTPUT_FORMATS).default('png'),
   slides: z.string().transform(parseSlideNumbers).optional(),
@@ -54,24 +58,13 @@ await bootstrap()
 const assets = localAssets(onlyBackgrounds)
 const engineTemplates = await listTemplates(assets)
 const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY })
-const store = await templateStore(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN)
+const database = openDatabase(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN)
+const store = await templateStore(database)
 const pool = new Piscina({
   filename: new URL('./worker.js', import.meta.url).href,
   minThreads: 1,
   maxThreads: 1,
 })
-
-const failure = (status: 400 | 403 | 404 | 409, code: string, message: string) =>
-  new HTTPException(status, { res: Response.json({ error: { code, message } }, { status }) })
-
-const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
-  const parsed = schema.safeParse(value)
-  if (!parsed.success) throw failure(400, 'INVALID_REQUEST', z.prettifyError(parsed.error))
-  return parsed.data
-}
-
-const readJson = <T>(c: Context, schema: z.ZodType<T>) =>
-  c.req.json().catch(() => { throw failure(400, 'INVALID_JSON', 'The body is not valid JSON') }).then(value => parse(schema, value))
 
 const unauthorized = { message: { error: { code: 'UNAUTHORIZED', message: 'Send a valid API key: Authorization: Bearer <key>' } } }
 const API_KEY_PREFIX = 'ak_'
@@ -138,6 +131,30 @@ async function findPerson(email: string) {
   const { data } = await clerk.users.getUserList({ emailAddress: [email] })
   return data.find(({ emailAddresses }) => emailAddresses.some(({ emailAddress, verification }) => emailAddress.toLowerCase() === email && verification?.status === 'verified'))
 }
+
+async function render(user: string, task: Omit<RenderTask, 'document'>): Promise<RenderedImage[] | Failure> {
+  const { document } = await access(user, task.name)
+  return pool.run({ ...task, document } satisfies RenderTask)
+}
+
+const posts = await postStore(database)
+const cipher = createCipher(env.ENCRYPTION_KEY)
+const isAllowed = async (user: string) => (await clerk.users.getUser(user)).publicMetadata.instagram === true
+const posting = await startPosting({ store: posts, publisher: zernio, cipher, isAllowed })
+const routes = postingRoutes({
+  store: posts,
+  publisher: zernio,
+  posting,
+  cipher,
+  isAllowed,
+  apiOrigin: env.API_ORIGIN,
+  settingsPage: `${env.WEB_ORIGIN}/configuracion`,
+  async drawPost(user, name, data, fit) {
+    const images = await render(user, { name, data, format: 'jpg', fit })
+    if ('error' in images) throw new HTTPException(images.status, { res: Response.json({ error: images.error }, { status: images.status }) })
+    return images.map(({ content }) => content)
+  },
+})
 
 const app = new Hono<Env>()
 app.use(logger())
@@ -232,8 +249,7 @@ app.post(
     const { format, slides, fit } = parse(query, c.req.query())
     const data = await readJson(c, body)
     const name = c.req.param('name')
-    const { document } = await access(c.get('owner'), name)
-    const images: RenderedImage[] | Failure = await pool.run({ name, document, data, format, only: slides, fit } satisfies RenderTask)
+    const images = await render(c.get('owner'), { name, data, format, only: slides, fit })
     if ('error' in images) return c.json({ error: images.error }, images.status)
     const contentType = CONTENT_TYPES[format]
     if (images[0].slide === undefined) return c.body(images[0].content, 200, { 'Content-Type': contentType })
@@ -242,9 +258,13 @@ app.post(
     })
   },
 )
+app.route('/webhooks', routes.webhooks)
+app.route('/v1/publisher', routes.publishers)
+app.route('/v1/posts', routes.posts)
 app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Unknown address' } }, 404))
 app.onError((err, c) => {
   if (err instanceof HTTPException) return err.getResponse()
+  if (err instanceof PublisherError) return c.json({ error: err.status === 401 ? { code: 'PUBLISHER_KEY_INVALID', message: 'The service does not accept that key' } : { code: 'PUBLISHER_FAILED', message: err.message } }, 422)
   const known = requestFailure(err)
   if (known) return c.json({ error: known.error }, known.status)
   console.error(err)
@@ -252,4 +272,7 @@ app.onError((err, c) => {
 })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => console.log(`imgx API on port ${port}`))
-for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => server.close(() => process.exit()))
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, async () => {
+  await Promise.all([new Promise(resolve => server.close(resolve)), posting.stop()])
+  process.exit()
+})

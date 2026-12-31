@@ -10,7 +10,7 @@ interface PagerProps {
   onMove: (position: number) => void
 }
 
-const Pager = ({ name, position, total, onMove }: PagerProps) => (
+export const Pager = ({ name, position, total, onMove }: PagerProps) => (
   <div className="pager">
     <button type="button" className="quiet" aria-label={`${name} anterior`} disabled={position === 0} onClick={() => onMove(position - 1)}>‹</button>
     <span>{name} {position + 1} de {total}</span>

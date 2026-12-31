@@ -1,0 +1,4 @@
+.setting { max-width: 560px; }
+.setting label { display: block; margin: 20px 0 8px; font-weight: 600; }
+.setting :is(input, select) { display: block; width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 12px; font: inherit; color: inherit; background: #fff; border: 1px solid #8c8c8c; border-radius: 4px; }
+.setting .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }

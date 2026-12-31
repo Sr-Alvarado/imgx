@@ -51,6 +51,7 @@ p code { padding: 1px 5px; font-size: 0.9em; color: var(--ink); background: var(
 
 @media (max-width: 900px) {
   body > header, main { padding-inline: 20px; }
+  body > header nav { gap: 14px; font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

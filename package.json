@@ -64,6 +64,7 @@
     "piscina": "^5.4.0",
     "satori": "^0.64.3",
     "sharp": "^0.35.6",
+    "standardwebhooks": "^1.4.2",
     "strip-json-comments": "^5.1.0",
     "svg-to-pdfkit": "^0.1.8",
     "undici": "^8.14.1",
