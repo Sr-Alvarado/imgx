@@ -49,7 +49,7 @@ export function Editor({ template, getToken }: { template: string; getToken: () 
     }
   }, [])
 
-  useEffect(() => heading.current?.scrollIntoView({ block: 'nearest' }), [details])
+  useEffect(() => { heading.current?.scrollIntoView({ block: 'nearest' }) }, [details])
 
   const tools: FieldTools = {
     columns: table.columns,
