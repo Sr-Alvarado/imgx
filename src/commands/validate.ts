@@ -1,10 +1,9 @@
 import { defineCommand } from 'citty'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
-import { loadTemplate } from '../core/template-loader.js'
-import { validateData } from '../core/schema-validator.js'
-import { loadFonts } from '../core/font-loader.js'
-import { loadSlides } from '../core/carousel.js'
+import { anyFile, localAssets } from '../core/local-assets.js'
+import { planImages } from '../core/pipeline.js'
+import { loadTemplate } from '../core/template.js'
 import { success, error } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
 import { readJson } from '../utils/json.js'
@@ -34,18 +33,15 @@ export default defineCommand({
     try {
       const cwd = process.cwd()
       const config = await loadConfig(cwd)
-      const templatesDir = resolvePath(cwd, config.templates)
-      const fontsDir = resolvePath(cwd, config.fonts)
-      const template = await loadTemplate(args.template, templatesDir)
-      if (!('slides' in template)) await loadFonts(template, fontsDir)
+      const assets = localAssets(anyFile(cwd), resolvePath(cwd, config.templates), resolvePath(cwd, config.fonts))
+      const template = await loadTemplate(args.template, assets)
 
       let rawData: Record<string, unknown> | undefined
       if (args.data) {
         rawData = await readJson(resolvePath(cwd, args.data))
       }
 
-      const data = await validateData(template.schema, rawData)
-      if ('slides' in template) await loadSlides(template, data, templatesDir, fontsDir)
+      await planImages(args.template, template, rawData ?? {}, { assets })
 
       if (args.json) {
         console.log(JSON.stringify({ valid: true, template: args.template }))

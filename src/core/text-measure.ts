@@ -1,5 +1,5 @@
 import opentype, { type Font } from '@shuding/opentype.js'
-import { loadedFont } from './font-loader.js'
+import { loadedFont } from './fonts.js'
 
 const SAFETY = 0.99
 

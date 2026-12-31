@@ -1,4 +1,4 @@
-import { el, image } from 'imgx'
+import { color, el, image } from 'imgx'
 import { z } from 'zod'
 import { backgroundContrast, watermarkNode, watermarkSchema } from './watermark'
 
@@ -7,7 +7,7 @@ const SIZE = 900
 export const cardFields = {
   darkMode: z.boolean().optional().default(true).describe('Dark mode when the background does not decide it'),
   watermark: watermarkSchema,
-  bgColor: z.string().optional().describe('Background color (hex)'),
+  bgColor: color().optional().describe('Background color (hex)'),
   bgGradient: z.string().optional().describe('CSS gradient for background'),
   bgImage: image().optional().describe('Background image URL or path'),
   cardOpacity: z.number().min(0).max(1).optional().default(1).describe('Card opacity from 0 to 1'),

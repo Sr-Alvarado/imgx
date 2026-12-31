@@ -1,13 +1,15 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
+    "target": "ESNext",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "customConditions": ["browser"],
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "../src/types/opentype.d.ts", "../src/types/svg-to-pdfkit.d.ts", "../src/types/pdfkit-fonts.d.ts"]
 }

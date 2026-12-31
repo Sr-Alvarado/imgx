@@ -1,9 +1,8 @@
 import satori from 'satori'
-import { Resvg } from '@resvg/resvg-js'
-import sharp from 'sharp'
+import { encode, rasterize } from '#platform'
 import type { FontDefinition, ImageTemplate, OutputFormat } from '../types/index.js'
+import { rasterizeTrimmed, straightPixels } from './raster.js'
 import { inlineSvgImages } from './svg-inline.js'
-import { svgToPdf } from './pdf-output.js'
 import { fitText } from './text-fit.js'
 import { warning } from '../utils/logger.js'
 
@@ -19,7 +18,7 @@ interface RenderInput {
   fit: string[]
 }
 
-export async function render(input: RenderInput): Promise<Buffer> {
+export async function render(input: RenderInput): Promise<Uint8Array> {
   const { Component, data, width, height, fonts, format } = input
 
   const satoriFonts = fonts.map(f => ({
@@ -40,44 +39,19 @@ export async function render(input: RenderInput): Promise<Buffer> {
   const inlinedSvg = inlineSvgImages(svg)
 
   if (format === 'svg') {
-    return Buffer.from(inlinedSvg)
+    return new TextEncoder().encode(inlinedSvg)
   }
 
   if (format === 'pdf') {
     if (svg.includes('<filter')) {
       warning('PDF output: shadows and CSS filters cannot be drawn in PDF and are left out')
     }
+    const { svgToPdf } = await import('./pdf-output.js')
     return svgToPdf(inlinedSvg, width, height)
   }
 
-  const scale = input.scale ?? 1
-  const resvg = new Resvg(inlinedSvg, {
-    fitTo: {
-      mode: 'zoom',
-      value: scale,
-    },
-  })
-  let buffer = resvg.render().asPng()
-
-  if (input.trim !== false) {
-    try {
-      buffer = await sharp(buffer).trim().toBuffer()
-    } catch {
-      // trim failed (e.g. no solid background to trim), use original
-    }
-  }
-
-  if (format === 'png') {
-    return buffer
-  }
-
-  if (format === 'jpg') {
-    return sharp(buffer).jpeg({ quality: 90 }).toBuffer()
-  }
-
-  if (format === 'webp') {
-    return sharp(buffer).webp({ quality: 90 }).toBuffer()
-  }
-
-  return buffer
+  const draw = input.trim === false ? rasterize : rasterizeTrimmed
+  return format === 'png'
+    ? draw(inlinedSvg, { scale: input.scale }, raster => raster.asPng())
+    : encode(draw(inlinedSvg, { scale: input.scale }, straightPixels), format)
 }

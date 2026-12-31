@@ -1,6 +1,6 @@
 export { el } from './core/element.js'
 export { fillVars } from './core/fill-vars.js'
-export { image } from './core/image-field.js'
+export { color, image, imagePath } from './core/image-field.js'
 export { contrastColor, imageColor } from './core/contrast.js'
 export { recolor } from './core/recolor.js'
 export { clampText, countLines, measure } from './core/text-measure.js'

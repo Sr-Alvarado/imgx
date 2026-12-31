@@ -15,7 +15,7 @@ interface WriteResult {
 }
 
 export async function writeOutput(
-  buffer: Buffer,
+  bytes: Uint8Array,
   outputPath: string,
   options: WriteOptions = {},
 ): Promise<WriteResult> {
@@ -26,7 +26,7 @@ export async function writeOutput(
     throw new OutputExistsError(outputPath)
   }
 
-  await writeFile(outputPath, buffer)
+  await writeFile(outputPath, bytes)
 
   const stats = await stat(outputPath)
 

@@ -109,7 +109,7 @@ export function slides({ title, points }: Record<string, any>) {
 
 - `config` only needs `name` and `description`: size and fonts come from each slide's template.
 - Each slide's data is validated with the schema of its own template, before anything is rendered.
-- Images are processed by each slide, so the carousel declares them with `z.string()` and passes paths and URLs as they are.
+- Images are processed by each slide, so the carousel declares them with `imagePath()` and passes paths and URLs as they are.
 - A slide can also return `shared` and `vars`:
   - `shared`: fields for every slide; each one receives only those its template accepts.
   - `vars`: values for `{{name}}` inside its texts. The slide's own fields can be used too; an unknown name is an error. A field that its template completes later declares it: `.meta({ vars: ['count'] })`.
@@ -125,6 +125,8 @@ Templates import these from `'imgx'` instead of writing their own version:
 |------|-----|
 | `el(type, style, children?, extra?)` | Builds an element; `extra` holds other props, such as `src` |
 | `image()` | Schema field for an image |
+| `imagePath()` | Schema field for an image that a carousel passes to its slides |
+| `color()` | Schema field for a CSS color; the web shows a color picker |
 | `measure(text, { font, size, spacing? })` | Width of a text in pixels |
 | `countLines(text, { font, size, width, spacing? })` | Lines a text takes in that width |
 | `clampText(text, maxLines, { font, size, width, spacing? })` | Cuts a text with `…` to fit |
@@ -188,7 +190,7 @@ A default path uses `.prefault('file.png')` instead of `.default()`.
 
 The CLI pipeline handles everything: download URLs, read local files, resize if >10MB, convert to base64. The template receives a `data:image/...;base64,...` string. Just use `{ src: data.avatar }`.
 
-Accepted inputs: PNG, JPEG and SVG as they are; WebP, GIF, BMP and TIFF are converted to PNG; a PDF becomes a vector SVG of its first page (needs `pdftocairo` from poppler-utils), so it stays sharp at any size and in every output format.
+Accepted inputs: PNG, JPEG and SVG as they are; WebP, GIF, BMP and TIFF are converted to PNG; photos rotated with EXIF are straightened; a PDF becomes a vector SVG of its first page (needs `pdftocairo` from poppler-utils), so it stays sharp at any size and in every output format.
 
 ### Background Images
 
@@ -220,7 +222,7 @@ export const config = {
 
 ### trim
 
-`trim: true` → after rendering to PNG, runs `sharp().trim()` to remove transparent edges. Set to `false` if you want exact canvas dimensions. SVG and PDF output are never trimmed.
+`trim: true` → after rendering to PNG, removes the edges that repeat the color (or transparency) of the top left corner. Set to `false` if you want exact canvas dimensions. SVG and PDF output are never trimmed.
 
 ### scale
 
@@ -297,7 +299,7 @@ Satori lays out the tree like a browser: the CSS defaults and the browser's defa
    }
    ```
 
-8. **No `import.meta.url` in templates.** Templates execute via jiti. `import.meta.url` is unreliable inside templates.
+8. **No Node APIs in templates.** The same template also runs in the browser: import only `imgx`, `zod`, your own files and packages that work in a browser. No `node:` modules, `process` or `import.meta.url`.
 
 ## Valid Element Types
 
@@ -444,7 +446,7 @@ CLI receives args
   ↓
 loadConfig(cwd) → finds .imgxrc or uses ~/.config/imgx/ defaults
   ↓
-loadTemplate(name) → jiti imports ~/.config/imgx/templates/{name}.tsx
+loadTemplate(name) → esbuild compiles ~/.config/imgx/templates/{name}.tsx
   ↓
 loadFonts(config.fonts) → reads .ttf files
   ↓
@@ -462,9 +464,9 @@ render({ Component, data, width, height, fonts, format })
   ↓
   svg → SVG output | svgToPdf(svg) → PDF output (shadows and filters are left out)
   ↓
-  Resvg(svg) → PNG buffer
+  Resvg(svg) → pixels, trimmed when config.trim is on
   ↓
-  sharp(buffer).trim() → trimmed PNG
+  png, jpg or webp
   ↓
 writeOutput(buffer, path)
 ```
@@ -485,7 +487,7 @@ writeOutput(buffer, path)
 | Quotes stripped from text | `"` consumed by parser | Escape as `\"` in `--set` |
 | Commas break `--set` | Parser splits on commas | Wrap value in `"..."` |
 | Extra fields rejected | `.strict()` schema | Remove extra fields from data |
-| `import.meta.url` fails | jiti execution context | Don't use it in templates |
+| `import.meta.url` or a `node:` module fails | Templates also run in the browser | Don't use them in templates |
 
 ## Debugging
 

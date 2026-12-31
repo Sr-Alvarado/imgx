@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { intro, select, text, confirm, outro, isCancel } from '@clack/prompts'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
-import { loadTemplate, listTemplates } from '../core/template-loader.js'
+import { anyFile, listTemplates, localAssets } from '../core/local-assets.js'
+import { loadTemplate } from '../core/template.js'
 import { resolvePath } from '../utils/paths.js'
 import { NoTTYError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
@@ -80,7 +81,8 @@ export async function interactiveRender(): Promise<{
   const config = await loadConfig(cwd)
   const templatesDir = resolvePath(cwd, config.templates)
 
-  const templates = await listTemplates(templatesDir)
+  const assets = localAssets(anyFile(cwd), templatesDir)
+  const templates = await listTemplates(assets, templatesDir)
   if (templates.length === 0) {
     outro(pc.red('No templates found'))
     process.exit(1)
@@ -99,7 +101,7 @@ export async function interactiveRender(): Promise<{
     process.exit(0)
   }
 
-  const template = await loadTemplate(templateName as string, templatesDir)
+  const template = await loadTemplate(templateName as string, assets)
   const data = await interactiveFillTemplate(template)
 
   outro(pc.green('Data collected'))

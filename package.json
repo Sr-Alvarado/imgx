@@ -9,6 +9,12 @@
   "exports": {
     ".": "./dist/cli.js"
   },
+  "imports": {
+    "#platform": {
+      "browser": "./src/platform/browser.ts",
+      "default": "./src/platform/node.ts"
+    }
+  },
   "files": [
     "dist",
     "fonts",
@@ -22,7 +28,7 @@
     "lint": "tsc --noEmit"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=25"
   },
   "keywords": [
     "image",
@@ -51,8 +57,8 @@
     "@xmldom/xmldom": "^0.9.12",
     "citty": "^0.2.2",
     "cosmiconfig": "^10.0.1",
+    "esbuild": "0.28.2",
     "hono": "^5.0.7",
-    "jiti": "^2.7.0",
     "pdfkit": "^0.21.0",
     "picocolors": "^1.1.1",
     "piscina": "^5.4.0",
@@ -64,6 +70,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@jsquash/jpeg": "^1.6.0",
+    "@jsquash/webp": "^1.5.0",
+    "@resvg/resvg-wasm": "2.6.2",
     "@types/node": "^26.6.11",
     "@types/pdfkit": "^0.17.7",
     "tsup": "^9.0.0",

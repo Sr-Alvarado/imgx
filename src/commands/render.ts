@@ -4,8 +4,8 @@ import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
-import { loadTemplate } from '../core/template-loader.js'
-import { localImages } from '../core/image-reader.js'
+import { loadTemplate } from '../core/template.js'
+import { anyFile, localAssets } from '../core/local-assets.js'
 import { checkOptions, drawImage, prepareImages, type ReadyImage } from '../core/pipeline.js'
 import { writeOutput } from '../core/output-writer.js'
 import { parseSlideNumbers, slideOutput } from '../core/carousel.js'
@@ -150,6 +150,7 @@ export default defineCommand({
 
       verbose(`Config loaded: templates=${config.templates}, fonts=${config.fonts}, output=${config.output}`)
 
+      const assets = localAssets(anyFile(cwd), resolvePath(cwd, config.templates), resolvePath(cwd, config.fonts))
       let templateName = args.template
       let rawData: Record<string, unknown> | undefined
 
@@ -170,7 +171,7 @@ export default defineCommand({
       }
 
       verbose(`Loading template: ${templateName}`)
-      const template = await loadTemplate(templateName!, config.templates)
+      const template = await loadTemplate(templateName!, assets)
       verbose(`Template loaded: ${template.config.name}`)
 
       const isCarousel = 'slides' in template
@@ -218,7 +219,7 @@ export default defineCommand({
       if (!OUTPUT_FORMATS.includes(defaultFormat)) {
         throw new Error(`Unknown format "${defaultFormat}": use one of ${OUTPUT_FORMATS.join(', ')}`)
       }
-      const options = { templatesDir: config.templates, fontsDir: resolvePath(cwd, config.fonts), readImage: localImages(cwd), set: setArgs, only, fit }
+      const options = { assets, set: setArgs, only, fit }
       const checkedTemplates = new Set<string>()
 
       const renderImage = async ({ name, template, data }: ReadyImage, output: string) => {

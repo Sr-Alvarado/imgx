@@ -19,7 +19,7 @@ export function inlineSvgImages(svg: string): string {
     if (!dataUri) return
 
     const payload = href.slice(dataUri[0].length)
-    const nestedSvg = dataUri[1] === 'base64' ? Buffer.from(payload, 'base64').toString() : decodeURIComponent(payload)
+    const nestedSvg = dataUri[1] === 'base64' ? new TextDecoder().decode(Uint8Array.fromBase64(payload)) : decodeURIComponent(payload)
     const nestedRoot = parseSvg(inlineSvgImages(nestedSvg))
     const nestedElements = [nestedRoot, ...Array.from(nestedRoot.getElementsByTagName('*'))]
     const ids = new Set(nestedElements.map(element => element.getAttribute('id')))

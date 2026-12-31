@@ -1,10 +1,9 @@
-import PDFDocument from 'pdfkit'
+import { loadPdfDocument } from '#platform'
 import SVGtoPDF from 'svg-to-pdfkit'
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom'
-import { buffer } from 'node:stream/consumers'
 import { warning } from '../utils/logger.js'
 
-export async function svgToPdf(svg: string, width: number, height: number): Promise<Buffer> {
+export async function svgToPdf(svg: string, width: number, height: number): Promise<Uint8Array> {
   const document = new DOMParser().parseFromString(svg, 'image/svg+xml')
   const clipPaths = new Map(Array.from(document.getElementsByTagName('clipPath'), clipPath => [`url(#${clipPath.getAttribute('id')})`, clipPath]))
   for (const element of Array.from(document.getElementsByTagName('*'))) {
@@ -27,6 +26,7 @@ export async function svgToPdf(svg: string, width: number, height: number): Prom
   }
   clipPaths.forEach(clipPath => clipPath.removeAttribute('clip-path'))
 
+  const PDFDocument = await loadPdfDocument()
   const pdf = new PDFDocument({ size: [width, height], margin: 0, info: { Creator: 'imgx' } })
   SVGtoPDF(pdf, new XMLSerializer().serializeToString(document), 0, 0, {
     width,
@@ -35,6 +35,10 @@ export async function svgToPdf(svg: string, width: number, height: number): Prom
     preserveAspectRatio: 'none',
     warningCallback: message => warning(`PDF output: ${message}`),
   })
-  pdf.end()
-  return buffer(pdf)
+  const chunks: Uint8Array<ArrayBuffer>[] = []
+  return new Promise((resolve, reject) => {
+    pdf.on('data', chunk => chunks.push(chunk)).on('error', reject)
+      .on('end', () => resolve(new Blob(chunks).bytes()))
+    pdf.end()
+  })
 }

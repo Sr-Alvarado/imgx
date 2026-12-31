@@ -1,12 +1,12 @@
-import { image as imageField } from 'imgx'
+import { color, image as imageField } from 'imgx'
 import { z } from 'zod'
 
 export const schema = z.object({
   title: z.string().describe('Main title'),
   subtitle: z.string().optional().describe('Subtitle below the title'),
   image: imageField().describe('Image path or URL'),
-  bgColor: z.string().optional().default('#1a1a2e').describe('Background color hex'),
-  textColor: z.string().optional().default('#ffffff').describe('Text color hex'),
+  bgColor: color().optional().default('#1a1a2e').describe('Background color hex'),
+  textColor: color().optional().default('#ffffff').describe('Text color hex'),
 })
 
 export const config = {

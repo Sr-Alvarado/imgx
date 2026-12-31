@@ -1,6 +1,7 @@
-import sharp from 'sharp'
+import { imageSize, rasterize } from '#platform'
+import { dataUri, dataUriBytes } from './base64.js'
 
-const SVG_PREFIX = 'data:image/svg+xml;base64,'
+const SVG_MIME_TYPE = 'image/svg+xml'
 
 function recolorSvg(svg: string, color: string): string {
   return svg
@@ -9,13 +10,13 @@ function recolorSvg(svg: string, color: string): string {
     .replace(/<svg\b(?![^>]*\sfill=)/, `<svg fill="${color}"`)
 }
 
-export async function recolor(image: string, color: string): Promise<string> {
-  const buffer = Buffer.from(image.split(',')[1], 'base64')
-  if (image.startsWith(SVG_PREFIX)) {
-    return SVG_PREFIX + Buffer.from(recolorSvg(buffer.toString(), color)).toString('base64')
+export function recolor(image: string, color: string): string {
+  if (image.startsWith(`data:${SVG_MIME_TYPE};base64,`)) {
+    return dataUri(SVG_MIME_TYPE, new TextEncoder().encode(recolorSvg(new TextDecoder().decode(dataUriBytes(image)), color)))
   }
-  const { width, height } = await sharp(buffer).metadata()
-  const painted = await sharp({ create: { width, height, channels: 4, background: color } })
-    .composite([{ input: buffer, blend: 'dest-in' }]).png().toBuffer()
-  return `data:image/png;base64,${painted.toString('base64')}`
+  const { width, height } = imageSize(`<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><image href="${image}"/></svg>`)
+  const painted = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+    <filter id="paint" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1"><feFlood flood-color="${color}"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+    <image href="${image}" width="${width}" height="${height}" filter="url(#paint)"/></svg>`
+  return dataUri('image/png', rasterize(painted, {}, raster => raster.asPng()))
 }

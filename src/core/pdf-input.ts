@@ -4,18 +4,16 @@ import { PdfToolMissingError, PdfUnreadableError } from '../utils/errors.js'
 
 const run = promisify(execFile)
 
-export function isPdf(buffer: Buffer): boolean {
-  return buffer.subarray(0, 5).toString() === '%PDF-'
-}
+export const isPdf = (bytes: Uint8Array) => Buffer.from(bytes.subarray(0, 5)).toString() === '%PDF-'
 
-export async function pdfToSvg(buffer: Buffer, source: string): Promise<Buffer> {
+export async function pdfToSvg(bytes: Uint8Array, source: string): Promise<Uint8Array<ArrayBuffer>> {
   const conversion = run('pdftocairo', ['-svg', '-f', '1', '-l', '1', 'fd://0', '-'], {
     encoding: 'buffer',
     maxBuffer: Infinity,
   })
-  conversion.child.stdin!.end(buffer)
+  conversion.child.stdin!.end(bytes)
   try {
-    return (await conversion).stdout
+    return new Uint8Array((await conversion).stdout)
   } catch (err: any) {
     if (err.code === 'ENOENT') throw new PdfToolMissingError()
     throw new PdfUnreadableError(source, err.stderr.toString().trim().split('\n')[0])

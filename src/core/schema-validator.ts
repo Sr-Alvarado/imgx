@@ -30,11 +30,11 @@ function inferType(value: string): unknown {
   return unescapeString(value)
 }
 
-export async function validateData(
+export function validateData(
   schema: z.ZodObject<any>,
   rawData: Record<string, unknown> | undefined,
   overrides?: string[],
-): Promise<Record<string, unknown>> {
+): Record<string, unknown> {
   let data = { ...(rawData ?? {}) }
 
   if (overrides && overrides.length > 0) {

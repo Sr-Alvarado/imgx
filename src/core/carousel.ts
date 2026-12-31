@@ -1,7 +1,7 @@
-import { extname } from 'node:path'
 import { fillVars } from './fill-vars.js'
-import { loadFonts } from './font-loader.js'
-import { loadTemplate } from './template-loader.js'
+import type { Assets } from './assets.js'
+import { loadFonts } from './fonts.js'
+import { loadTemplate } from './template.js'
 import { validateData } from './schema-validator.js'
 import type { CarouselTemplate, ImageTemplate, Slide } from '../types/index.js'
 
@@ -35,8 +35,7 @@ function slideData({ data, shared = {}, vars }: Slide, overrides: Record<string,
 export async function loadSlides(
   carousel: CarouselTemplate,
   { slides: overrides = {}, ...data }: Record<string, any>,
-  templatesDir: string,
-  fontsDir: string,
+  assets: Assets,
   only?: number[],
 ): Promise<LoadedSlide[]> {
   const slides = carousel.slides(data)
@@ -48,11 +47,11 @@ export async function loadSlides(
     const number = i + 1
     if (only && !only.includes(number)) continue
     try {
-      const template = await loadTemplate(slide.template, templatesDir)
+      const template = await loadTemplate(slide.template, assets)
       if ('slides' in template) throw new Error('a carousel cannot contain another carousel')
-      await loadFonts(template, fontsDir)
+      await loadFonts(template, assets)
       const filled = slideData(slide, overrides[number] ?? {}, template.schema)
-      loaded.push({ number, name: slide.template, template, data: await validateData(template.schema, filled) })
+      loaded.push({ number, name: slide.template, template, data: validateData(template.schema, filled) })
     } catch (err) {
       if (err instanceof Error) err.message = `Slide ${number} (${slide.template}): ${err.message}`
       throw err
@@ -61,10 +60,7 @@ export async function loadSlides(
   return loaded
 }
 
-export function slideOutput(output: string, number: number): string {
-  const extension = extname(output)
-  return `${output.slice(0, output.length - extension.length)}-${number}${extension}`
-}
+export const slideOutput = (output: string, number: number) => output.replace(/(\.[^./\\]*)?$/, `-${number}$1`)
 
 export function parseSlideNumbers(value: string): number[] {
   return value.split(',').map((part) => {

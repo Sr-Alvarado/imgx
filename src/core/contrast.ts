@@ -1,15 +1,23 @@
-import sharp, { type Region } from 'sharp'
+import { rasterize } from '#platform'
+import { straightPixels } from './raster.js'
 
-export async function imageColor(image: string, width: number, height: number, area: Region): Promise<string> {
-  const region = await sharp(Buffer.from(image.split(',')[1], 'base64'))
-    .resize(width, height, { fit: 'cover' })
-    .extract(area)
-    .removeAlpha()
-    .toColourspace('srgb')
-    .png()
-    .toBuffer()
-  const { channels } = await sharp(region).stats()
-  return `#${channels.map(({ mean }) => Math.round(mean).toString(16).padStart(2, '0')).join('')}`
+export interface Area {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export function imageColor(image: string, width: number, height: number, area: Area): string {
+  const cover = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><image href="${image}" width="${width}" height="${height}" preserveAspectRatio="xMidYMid slice"/></svg>`
+  const crop = { left: area.left, top: area.top, right: area.left + area.width, bottom: area.top + area.height }
+  const { data } = rasterize(cover, { crop }, straightPixels)
+  const mean = (channel: number) => {
+    let sum = 0
+    for (let i = channel; i < data.length; i += 4) sum += data[i]
+    return Math.round(sum / (data.length / 4))
+  }
+  return `#${[0, 1, 2].map(channel => mean(channel).toString(16).padStart(2, '0')).join('')}`
 }
 
 export function contrastColor(hex: string): string {

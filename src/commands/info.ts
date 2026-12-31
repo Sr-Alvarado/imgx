@@ -2,7 +2,8 @@ import { defineCommand } from 'citty'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
 import { describeTemplate } from '../core/describe-template.js'
-import { loadTemplate } from '../core/template-loader.js'
+import { anyFile, localAssets } from '../core/local-assets.js'
+import { loadTemplate } from '../core/template.js'
 import { error } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
 import { extractFields } from '../utils/zod-introspect.js'
@@ -29,7 +30,7 @@ export default defineCommand({
       const cwd = process.cwd()
       const config = await loadConfig(cwd)
       const templatesDir = resolvePath(cwd, config.templates)
-      const template = await loadTemplate(args.template, templatesDir)
+      const template = await loadTemplate(args.template, localAssets(anyFile(cwd), templatesDir))
 
       if (args.json) {
         console.log(JSON.stringify(describeTemplate(template), null, 2))

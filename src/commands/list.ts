@@ -1,7 +1,7 @@
 import { defineCommand } from 'citty'
 import pc from 'picocolors'
 import { loadConfig } from '../core/config.js'
-import { listTemplates } from '../core/template-loader.js'
+import { anyFile, listTemplates, localAssets } from '../core/local-assets.js'
 import { error } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
 
@@ -21,7 +21,7 @@ export default defineCommand({
       const cwd = process.cwd()
       const config = await loadConfig(cwd)
       const templatesDir = resolvePath(cwd, config.templates)
-      const templates = await listTemplates(templatesDir)
+      const templates = await listTemplates(localAssets(anyFile(cwd), templatesDir), templatesDir)
 
       if (templates.length === 0) {
         console.log(pc.yellow('No templates found'))
