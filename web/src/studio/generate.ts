@@ -22,7 +22,7 @@ interface Order {
   onDone: () => void
 }
 
-const UNSAFE = /[\\/:*?"<>|\p{Cc}]+/gu
+const UNSAFE = /[\\/:*?"<>|\p{Cc}\s]+/gu
 const NAME_LENGTH = 80
 
 export const describeFailure = (failure: ApiFailure) => failure.fields?.map(({ path, message }) => `${path}: ${message}`).join('. ') ?? describeError(failure)
