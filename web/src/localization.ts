@@ -1,0 +1,63 @@
+import { esES } from '@clerk/localizations'
+
+const created = "Creada el {{ createdDate | shortDate('es-ES') }}"
+
+export const localization = {
+  ...esES,
+  formFieldLabel__apiKeyName: 'Nombre de la clave',
+  formFieldInputPlaceholder__apiKeyName: 'Por ejemplo: mi web',
+  formFieldInputPlaceholder__apiKeyDescription: 'Para qué la vas a usar',
+  formFieldInputPlaceholder__apiKeyExpirationDate: 'Elige una fecha',
+  waitlist: {
+    start: {
+      title: 'Pide acceso',
+      subtitle: 'Revisamos cada petición. Si la aprobamos, te llega un correo para crear tu cuenta.',
+      formButton: 'Pedir acceso',
+      actionText: '¿Ya tienes cuenta?',
+      actionLink: 'Entrar',
+    },
+    success: {
+      title: 'Petición enviada',
+      subtitle: 'Te escribiremos si la aprobamos.',
+      message: '',
+    },
+  },
+  apiKeys: {
+    ...esES.apiKeys,
+    action__add: 'Crear clave',
+    action__search: 'Buscar claves',
+    createdAndExpirationStatus__expiresOn: `${created} • Caduca el {{ expiresDate | longDate('es-ES') }}`,
+    createdAndExpirationStatus__never: `${created} • No caduca`,
+    detailsTitle__emptyRow: 'Todavía no tienes claves',
+    formButtonPrimary__add: 'Crear clave',
+    formFieldCaption__expiration__expiresOn: 'Caduca el {{ date }}',
+    formFieldCaption__expiration__never: 'Esta clave no caduca',
+    formFieldOption__expiration__1d: '1 día',
+    formFieldOption__expiration__7d: '7 días',
+    formFieldOption__expiration__30d: '30 días',
+    formFieldOption__expiration__60d: '60 días',
+    formFieldOption__expiration__90d: '90 días',
+    formFieldOption__expiration__180d: '180 días',
+    formFieldOption__expiration__1y: '1 año',
+    formFieldOption__expiration__never: 'Nunca',
+    formHint: 'Ponle un nombre para reconocerla. Puedes revocarla cuando quieras.',
+    formTitle: 'Nueva clave',
+    lastUsed__seconds: 'hace {{seconds}} s',
+    lastUsed__minutes: 'hace {{minutes}} min',
+    lastUsed__hours: 'hace {{hours}} h',
+    lastUsed__days: 'hace {{days}} d',
+    lastUsed__months: 'hace {{months}} meses',
+    lastUsed__years: 'hace {{years}} años',
+    menuAction__revoke: 'Revocar clave',
+    revokeConfirmation: {
+      confirmationText: 'Revocar',
+      formButtonPrimary__revoke: 'Revocar clave',
+      formHint: 'Los programas que la usan dejarán de funcionar.',
+      formTitle: '¿Revocar la clave "{{apiKeyName}}"?',
+      inputLabel: 'Escribe "Revocar" para confirmar',
+    },
+    tableHeader__actions: 'Acciones',
+    tableHeader__lastUsed: 'Último uso',
+    tableHeader__name: 'Nombre',
+  },
+}
