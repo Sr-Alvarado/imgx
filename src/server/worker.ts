@@ -20,7 +20,6 @@ export interface Failure {
 }
 
 const INPUT_ERRORS = ['VALIDATION_ERROR', 'IMAGE_NOT_FOUND', 'IMAGE_CORRUPT', 'PDF_UNREADABLE']
-const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 allowOnlyPublicNetwork()
 
@@ -41,7 +40,7 @@ export const list = answering(() => listTemplates(globalTemplatesDir))
 export const describe = answering(async (name: string) => describeTemplate(await loadTemplate(name, globalTemplatesDir)))
 
 export const render = answering(async ({ name, data, format, only, fit }: RenderTask) => {
-  const options = { templatesDir: globalTemplatesDir, fontsDir: globalFontsDir, readImage: publicImages(MAX_IMAGE_BYTES), only, fit }
+  const options = { templatesDir: globalTemplatesDir, fontsDir: globalFontsDir, readImage: publicImages, only, fit }
   const template = await loadTemplate(name, globalTemplatesDir)
   checkOptions(name, template, options)
   const images: Array<{ slide?: number; content: Uint8Array }> = []

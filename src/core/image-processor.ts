@@ -21,9 +21,10 @@ function getMimeType(format: string): string {
 
 async function processSingleImage(value: string, readImage: ImageReader): Promise<string> {
   let buffer = await readImage(value)
+  const label = value.slice(0, 200)
 
   if (isPdf(buffer)) {
-    return `data:image/svg+xml;base64,${(await pdfToSvg(buffer, value)).toString('base64')}`
+    return `data:image/svg+xml;base64,${(await pdfToSvg(buffer, label)).toString('base64')}`
   }
 
   let format: string
@@ -38,13 +39,13 @@ async function processSingleImage(value: string, readImage: ImageReader): Promis
     }
 
     if (buffer.length > MAX_SIZE_BYTES) {
-      warning(`Image ${value} is ${(buffer.length / 1024 / 1024).toFixed(1)}MB, resizing...`)
+      warning(`Image ${label} is ${(buffer.length / 1024 / 1024).toFixed(1)}MB, resizing...`)
       const result = await sharp(buffer).resize(2000, 2000, { fit: 'inside' }).toBuffer({ resolveWithObject: true })
       buffer = result.data
       format = result.info.format
     }
   } catch {
-    throw new ImageCorruptError(value)
+    throw new ImageCorruptError(label)
   }
 
   const base64 = buffer.toString('base64')
