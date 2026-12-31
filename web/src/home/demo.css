@@ -1,17 +1,18 @@
 .posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .posters li, .demo tr { transition: opacity 0.2s; }
 .posters[data-active] li:not([data-active]) { opacity: 0.3; }
-.demo table { width: 100%; margin-top: 20px; border-collapse: collapse; table-layout: fixed; }
-.demo caption { padding-bottom: 14px; text-align: left; font-size: 19px; }
+.demo table { width: 100%; margin-top: 56px; border-collapse: collapse; table-layout: fixed; }
+.demo caption { padding-bottom: 28px; text-align: left; font-size: clamp(30px, 3.6vw, 52px); font-weight: 750; font-stretch: 112%; line-height: 1; letter-spacing: -0.035em; text-wrap: balance; }
 .demo th { padding: 0 0 6px; text-align: left; font-size: 15px; font-weight: 600; }
 .demo th:first-child { width: 40%; }
 .demo th:last-child { width: 72px; }
 .demo td { padding: 0; border-top: 1px solid var(--line); }
 .demo tr:last-child td { border-bottom: 1px solid var(--line); }
 .demo tr[data-active] td { background: var(--tint); }
-.demo input { display: block; width: 100%; height: 44px; padding: 0 8px 0 0; font: inherit; color: inherit; background: none; border: 0; }
+.demo input { display: block; width: 100%; height: 60px; padding: 0 8px 0 0; font: inherit; font-size: 21px; color: inherit; background: none; border: 0; }
+.demo input[type='text']:hover { box-shadow: inset 0 -3px var(--line); }
 .demo input:focus-visible { outline: 0; box-shadow: inset 0 -3px var(--mark); }
-.demo input[type='color'] { padding: 9px 0; cursor: pointer; }
+.demo input[type='color'] { padding: 14px 0; cursor: pointer; }
 .posters img { display: block; width: 100%; height: auto; }
 
 @media (max-width: 900px) {

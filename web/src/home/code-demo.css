@@ -1,0 +1,11 @@
+.code-demo { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: end; }
+.code-demo pre { margin: 28px 0 0; padding: 32px; font-size: 16px; line-height: 1.75; }
+.code-demo [role='textbox'] { color: #f7b500; border-bottom: 2px solid; line-height: 1.4; cursor: text; }
+.code-demo [role='textbox']:empty { display: inline-block; min-width: 1ch; min-height: 1em; }
+.code-demo [role='textbox']:focus-visible { outline: 0; color: var(--ink); background: #f7b500; }
+.code-demo img { display: block; width: 100%; height: auto; }
+
+@media (max-width: 900px) {
+  .code-demo { grid-template-columns: minmax(0, 1fr); }
+  .code-demo pre { padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
