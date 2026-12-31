@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { Webhook } from 'standardwebhooks'
 import { PublisherError, type Account, type Publisher } from './publisher.js'
 
@@ -8,10 +9,10 @@ interface PostEvent {
   data: { object: { externalId: string | null; platforms: Array<{ status: string; platformPostUrl: string | null; error: { message: string } | null }> } }
 }
 
-async function call(key: string, method: string, path: string, body?: object, headers = {}) {
+async function call(key: string, method: string, path: string, body?: object, attempt: string = randomUUID()) {
   const response = await fetch(`${API}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...headers },
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': attempt },
     body: body && JSON.stringify(body),
   })
   const answer = await response.json()
@@ -60,7 +61,7 @@ export const zernio: Publisher = {
         accountId: account,
         platformOptions: isStory ? { contentType: 'story' } : { firstComment: firstComment || undefined, collaborators: collaborators.length ? collaborators : undefined },
       }],
-    }, { 'Idempotency-Key': attempt })
+    }, attempt)
   },
   outcome(event, headers, secret) {
     const { externalId, platforms } = (new Webhook(secret).verify(event, headers) as PostEvent).data.object
