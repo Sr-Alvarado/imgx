@@ -137,6 +137,7 @@ Templates import these from `'imgx'` instead of writing their own version:
 | `measure(text, { font, size, spacing? })` | Width of a text in pixels |
 | `countLines(text, { font, size, width, spacing? })` | Lines a text takes in that width |
 | `clampText(text, maxLines, { font, size, width, spacing? })` | Cuts a text with `…` to fit |
+| `lexer(markdown, options)` | Splits a Markdown text into tokens ([marked](https://marked.js.org)) |
 | `fillVars(value, vars)` | Replaces `{{name}}` in texts, arrays and objects |
 | `hhmm(message)`, `toMin(time)` | Schema field for `"HH:MM"`, and its minutes |
 | `hm(minutes)`, `workedMin(events)` | `"2 h 06"`, and the minutes of `{ start, end }` events without counting overlaps twice |
@@ -154,6 +155,7 @@ Pieces with a look of their own live in `~/.config/imgx/templates/lib`:
 - `poster.ts`: 4:5 posters. Spread `posterFields` and `posterConfig`, and return `poster(data, [...])` with only the content of the template. `hero` draws the headline and `personNode` the person and the call to action.
 - `list-poster.ts`: posters with a headline and a list that shrinks to fit.
 - `card.ts`: light or dark card over a background. Spread `cardFields` and `cardConfig`, and return `card(data, dark, children, style)`.
+- `markdown.ts`: `markdownNodes(text, size, colors)` draws a Markdown text and `fitMarkdown` finds the largest size that fits a box.
 - `watermark.ts`, `brand.ts`, `source.ts`, `footer.ts`, `backdrop.ts`, `list.ts`, `theme.ts`: the parts they are made of.
 
 ### Standard Field Names

@@ -1,13 +1,14 @@
-import { el, image } from 'imgx'
+import { countLines, el, image } from 'imgx'
 import { z } from 'zod'
 import { card, cardConfig, cardFields, cardTheme, isDarkCard } from './lib/card'
+import { fitMarkdown, markdownNodes } from './lib/markdown'
 
 export const schema = z.object({
   avatar: image().describe('User avatar URL or path'),
   name: z.string().describe('User display name'),
   handle: z.string().describe('User handle without @'),
   verified: z.boolean().optional().default(false).describe('Show verified badge'),
-  text: z.string().max(300).describe('Tweet text content (max 300 chars)'),
+  text: z.string().max(300).describe('Post text in Markdown (max 300 chars)'),
   mediaImage: image().optional().describe('Optional attached media image'),
   date: z.string().optional().describe('Timestamp text'),
   replyingTo: z.string().optional().describe('Handle being replied to'),
@@ -22,321 +23,90 @@ export const schema = z.object({
 
 export const config = {
   ...cardConfig,
+  width: 1080,
+  height: 1350,
+  scale: 1,
   name: 'social-post',
   description: 'Twitter/X style post mockup',
 }
 
-function lucideIcon(type: string, color: string, size: number = 20) {
-  const paths: Record<string, string | string[]> = {
-    reply: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
-    retweet: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3',
-    heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z',
-    share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13',
-    verified: [
-      'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z',
-      'M9 12l2 2 4-4',
-    ],
-  }
+const VERIFIED = [
+  'M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76Z',
+  'M9 12l2 2 4-4',
+]
 
-  const pathData = paths[type]
-  const children = Array.isArray(pathData)
-    ? pathData.map(d => ({ type: 'path', props: { d } }))
-    : [{ type: 'path', props: { d: pathData } }]
+const MIN_OPACITY = 0.9
+const MARGIN = 44
+const PADDING = 48
+const GAP = 32
+const CONTENT_WIDTH = config.width - 2 * (MARGIN + PADDING)
+const TEXT_SIZE = { min: 20, readable: 36, max: 80 }
+const MEDIA_HEIGHT = { min: 200, comfortable: 480 }
+const REPLY = { fontSize: 28, lineHeight: 1.3, marginBottom: 20 }
+const PROFILE = { avatar: 96, name: 36, handle: 28 }
+const QUOTE = { padding: 28, gap: 16, text: { size: 32, lineHeight: 1.4 }, profile: { avatar: 60, name: 28, handle: 22 } }
 
-  return {
-    type: 'svg',
-    props: {
-      width: size,
-      height: size,
-      viewBox: '0 0 24 24',
-      fill: 'none',
-      stroke: color,
-      strokeWidth: 2,
-      strokeLinecap: 'round',
-      strokeLinejoin: 'round',
-      children,
-    },
-  }
+type Colors = ReturnType<typeof cardTheme>
+
+function profile({ avatar, name, handle, verified }: { avatar: string; name: string; handle: string; verified: boolean }, size: typeof PROFILE, colors: Colors) {
+  return el('div', { display: 'flex', alignItems: 'center', gap: size.avatar / 4, flexShrink: 0 }, [
+    el('img', { width: size.avatar, height: size.avatar, borderRadius: '50%', objectFit: 'cover' }, undefined, { src: avatar }),
+    el('div', { display: 'flex', flexDirection: 'column', gap: 4 }, [
+      el('div', { display: 'flex', alignItems: 'center', gap: 10 }, [
+        el('span', { fontSize: size.name, fontFamily: 'Inter-Bold', color: colors.text }, name),
+        verified && el('svg', {}, VERIFIED.map(d => ({ type: 'path', props: { d } })), {
+          width: size.name, height: size.name, viewBox: '0 0 24 24', fill: 'none', stroke: '#1d9bf0', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+        }),
+      ].filter(Boolean)),
+      el('span', { fontSize: size.handle, color: colors.muted }, handle),
+    ]),
+  ])
 }
 
-function theme(dark: boolean) {
-  return {
-    ...cardTheme(dark),
-    secondary: dark ? '#71767b' : '#536471',
-    quoteBg: dark ? '#16181c' : '#f7f9f9',
-    quoteBorder: dark ? '#2f3336' : '#cfd9de',
-    verified: '#1d9bf0',
-  }
-}
-
-function AvatarRow({
-  avatar,
-  name,
-  handle,
-  verified,
-  dark,
-  compact = false,
-}: {
-  avatar: string
-  name: string
-  handle: string
-  verified: boolean
-  dark: boolean
-  compact?: boolean
-}) {
-  const t = theme(dark)
-  return {
-    type: 'div',
-    props: {
-      style: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-      },
-      children: [
-        {
-          type: 'img',
-          props: {
-            src: avatar,
-            style: {
-              width: compact ? '32px' : '48px',
-              height: compact ? '32px' : '48px',
-              borderRadius: '50%',
-              objectFit: 'cover',
-            },
-          },
-        },
-        {
-          type: 'div',
-          props: {
-            style: {
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '2px',
-            },
-            children: [
-              {
-                type: 'div',
-                props: {
-                  style: {
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                  },
-                  children: [
-                    {
-                      type: 'span',
-                      props: {
-                        style: {
-                          fontSize: compact ? '16px' : '18px',
-                          fontFamily: 'Inter-Bold',
-                          color: t.text,
-                        },
-                        children: name,
-                      },
-                    },
-                    verified
-                      ? lucideIcon('verified', t.verified, compact ? 16 : 18)
-                      : null,
-                  ].filter(Boolean),
-                },
-              },
-              {
-                type: 'span',
-                props: {
-                  style: {
-                    fontSize: compact ? '13px' : '14px',
-                    fontFamily: 'Inter-Regular',
-                    color: t.secondary,
-                  },
-                  children: `@${handle}`,
-                },
-              },
-            ],
-          },
-        },
-      ],
-    },
-  }
-}
-
-function QuoteBox({
-  avatar,
-  name,
-  handle,
-  verified,
-  text,
-  dark,
-}: {
-  avatar: string
-  name: string
-  handle: string
-  verified: boolean
-  text: string
-  dark: boolean
-}) {
-  const t = theme(dark)
-  return {
-    type: 'div',
-    props: {
-      style: {
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: t.quoteBg,
-        border: `1px solid ${t.quoteBorder}`,
-        borderRadius: '12px',
-        padding: '12px',
-        marginTop: '12px',
-      },
-      children: [
-        AvatarRow({ avatar, name, handle, verified, dark, compact: true }),
-        {
-          type: 'div',
-          props: {
-            style: {
-              fontSize: '16px',
-              fontFamily: 'Inter-Regular',
-              color: t.text,
-              marginTop: '8px',
-              marginBottom: '16px',
-              lineHeight: 1.4,
-            },
-            children: text,
-          },
-        },
-      ],
-    },
-  }
+function quoteHeight(text: string) {
+  const { padding, gap, profile, text: { size, lineHeight } } = QUOTE
+  const lines = countLines(text, { font: 'Inter-Regular', size, width: CONTENT_WIDTH - 2 * padding })
+  return GAP + 2 * padding + profile.avatar + gap + lines * size * lineHeight
 }
 
 export default async function SocialPost(data: Record<string, any>) {
-  const {
-    avatar, name, handle, verified, text, mediaImage, date, replyingTo,
-    quoteAvatar, quoteName, quoteHandle, quoteText, quoteVerified, platformLogo,
-  } = data
-  const dark = await isDarkCard(data)
-  const t = theme(dark)
+  const { avatar, name, handle, verified, text, mediaImage, date, replyingTo, quoteAvatar, quoteName, quoteHandle, quoteText, quoteVerified, platformLogo, watermark } = data
+  const dark = await isDarkCard(data, config)
+  const colors = cardTheme(dark)
+  const hasQuote = quoteText && quoteName && quoteHandle && quoteAvatar
 
-  const cardChildren: any[] = []
+  const top = watermark ? 2 * MARGIN + watermark.height : MARGIN
+  const cardHeight = config.height - top - MARGIN
+  const textHeight = cardHeight - 2 * PADDING - PROFILE.avatar - GAP
+    - (replyingTo ? REPLY.fontSize * REPLY.lineHeight + REPLY.marginBottom : 0)
+    - (mediaImage ? GAP + MEDIA_HEIGHT.comfortable : 0)
+    - (hasQuote ? quoteHeight(quoteText) : 0)
+  const tightHeight = textHeight + (mediaImage ? MEDIA_HEIGHT.comfortable - MEDIA_HEIGHT.min : 0)
+  const readable = fitMarkdown(text, { width: CONTENT_WIDTH, height: textHeight }, { min: TEXT_SIZE.readable, max: TEXT_SIZE.max })
+  const fitted = readable.height <= tightHeight
+    ? readable
+    : fitMarkdown(text, { width: CONTENT_WIDTH, height: tightHeight }, { min: TEXT_SIZE.min, max: TEXT_SIZE.readable })
 
-  if (replyingTo) {
-    cardChildren.push({
-      type: 'div',
-      props: {
-        style: {
-          fontSize: '14px',
-          fontFamily: 'Inter-Regular',
-          color: t.secondary,
-          marginTop: '16px',
-          marginBottom: '8px',
-        },
-        children: `Replying to @${replyingTo}`,
-      },
-    })
-  }
+  const children = [
+    replyingTo && el('div', { ...REPLY, flexShrink: 0, color: colors.muted }, `Replying to @${replyingTo}`),
+    el('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, marginBottom: GAP }, [
+      profile({ avatar, name, verified, handle: [`@${handle}`, date].filter(Boolean).join(' · ') }, PROFILE, colors),
+      el('img', { width: 52, height: 52, objectFit: 'contain', opacity: 0.6 }, undefined, { src: platformLogo }),
+    ]),
+    ...markdownNodes(text, fitted.size, colors),
+    mediaImage && el('div', { display: 'flex', justifyContent: 'center', flexShrink: 0, marginTop: GAP }, [
+      el('img', { width: '100%', maxHeight: MEDIA_HEIGHT.comfortable + textHeight - fitted.height, objectFit: 'contain', borderRadius: 20 }, undefined, { src: mediaImage }),
+    ]),
+    hasQuote && el('div', {
+      display: 'flex', flexDirection: 'column', flexShrink: 0, gap: QUOTE.gap, marginTop: GAP, padding: QUOTE.padding, borderRadius: 20,
+      backgroundColor: dark ? '#16181c' : '#f7f9f9', border: `1px solid ${colors.cardBorder}`,
+    }, [
+      profile({ avatar: quoteAvatar, name: quoteName, handle: `@${quoteHandle}`, verified: quoteVerified }, QUOTE.profile, colors),
+      el('div', { fontSize: QUOTE.text.size, lineHeight: QUOTE.text.lineHeight, color: colors.text }, quoteText),
+    ]),
+  ].filter(Boolean)
 
-  cardChildren.push({
-    type: 'div',
-    props: {
-      style: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-      },
-      children: [
-        AvatarRow({ avatar, name, handle, verified, dark }),
-        {
-          type: 'img',
-          props: {
-            src: platformLogo,
-            style: {
-              width: '28px',
-              height: '28px',
-              objectFit: 'contain',
-              opacity: 0.6,
-            },
-          },
-        },
-      ],
-    },
-  })
-
-  cardChildren.push({
-    type: 'div',
-    props: {
-      style: {
-        fontSize: '23.5px',
-        fontFamily: 'Inter-Regular',
-        color: t.text,
-        lineHeight: 1.4,
-        marginTop: '14px',
-        marginBottom: '16px',
-        wordBreak: 'break-word',
-        whiteSpace: 'pre-line',
-      },
-      children: text,
-    },
-  })
-
-  if (mediaImage) {
-    cardChildren.push(el('div', { display: 'flex', justifyContent: 'center', flexShrink: 1, minHeight: 0, marginTop: 14 }, [
-      el('img', { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 16 }, undefined, { src: mediaImage }),
-    ]))
-  }
-
-  if (quoteText && quoteName && quoteHandle && quoteAvatar) {
-    cardChildren.push(
-      QuoteBox({
-        avatar: quoteAvatar,
-        name: quoteName,
-        handle: quoteHandle,
-        verified: quoteVerified,
-        text: quoteText,
-        dark,
-      }),
-    )
-  }
-
-  cardChildren.push({
-    type: 'div',
-    props: {
-      style: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginTop: '18px',
-        paddingTop: '12px',
-        borderTop: `1px solid ${t.cardBorder}`,
-      },
-      children: [
-        {
-          type: 'div',
-          props: {
-            style: { display: 'flex', gap: '40px', alignItems: 'center' },
-            children: [
-              lucideIcon('reply', t.secondary),
-              lucideIcon('retweet', t.secondary),
-              lucideIcon('heart', t.secondary),
-              lucideIcon('share', t.secondary),
-            ],
-          },
-        },
-        date
-          ? {
-              type: 'span',
-              props: {
-                style: {
-                  fontSize: '14px',
-                  fontFamily: 'Inter-Regular',
-                  color: t.secondary,
-                },
-                children: date,
-              },
-            }
-          : null,
-      ].filter(Boolean),
-    },
-  })
-
-  return card(data, dark, cardChildren, { padding: 32, maxHeight: '94%' })
+  return card({ ...data, cardOpacity: Math.max(data.cardOpacity, MIN_OPACITY) }, dark, children, {
+    width: config.width - 2 * MARGIN, margin: `${top}px ${MARGIN}px ${MARGIN}px`, maxHeight: cardHeight, padding: PADDING, borderRadius: 32,
+  }, config, MARGIN)
 }

@@ -2,7 +2,7 @@ import { color, el, image } from 'imgx'
 import { z } from 'zod'
 import { backgroundContrast, watermarkNode, watermarkSchema } from './watermark'
 
-const SIZE = 900
+type Size = Pick<typeof cardConfig, 'width' | 'height'>
 
 export const cardFields = {
   darkMode: z.boolean().optional().default(true).describe('Dark mode when the background does not decide it'),
@@ -14,16 +14,16 @@ export const cardFields = {
 }
 
 export const cardConfig = {
-  width: SIZE,
-  height: SIZE,
+  width: 900,
+  height: 900,
   fonts: ['Inter-Regular', 'Inter-Bold'],
   trim: false,
   scale: 2,
 }
 
-export async function isDarkCard(data: Record<string, any>): Promise<boolean> {
-  const area = { left: SIZE * 0.15, top: SIZE * 0.15, width: SIZE * 0.7, height: SIZE * 0.7 }
-  const contrast = await backgroundContrast(data, SIZE, area)
+export async function isDarkCard(data: Record<string, any>, size: Size = cardConfig): Promise<boolean> {
+  const area = { left: size.width * 0.15, top: size.height * 0.15, width: size.width * 0.7, height: size.height * 0.7 }
+  const contrast = await backgroundContrast(data, size, area)
   return contrast ? contrast === '#000000' : data.darkMode
 }
 
@@ -31,10 +31,12 @@ export function cardTheme(dark: boolean) {
   return {
     cardBorder: dark ? '#2f3336' : '#e1e8ed',
     text: dark ? '#e7e9ea' : '#0f1419',
+    muted: dark ? '#a8b3bd' : '#536471',
+    accent: dark ? '#6cbcff' : '#0b6bcb',
   }
 }
 
-export async function card(data: Record<string, any>, dark: boolean, children: any[], style: Record<string, any>) {
+export async function card(data: Record<string, any>, dark: boolean, children: any[], style: Record<string, any>, size: Size = cardConfig, logoMargin?: number) {
   const { bgImage, bgGradient, bgColor, darkMode, cardOpacity } = data
   const { cardBorder } = cardTheme(dark)
   const channel = dark ? 0 : 255
@@ -48,6 +50,6 @@ export async function card(data: Record<string, any>, dark: boolean, children: a
       position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '94%', boxSizing: 'border-box', margin: 24,
       backgroundColor: `rgba(${channel}, ${channel}, ${channel}, ${cardOpacity})`, borderRadius: 24, border: `1px solid ${cardBorder}`, ...style,
     }, children),
-    await watermarkNode(data, SIZE, dark ? '#ffffff' : '#000000'),
+    await watermarkNode(data, size, dark ? '#ffffff' : '#000000', logoMargin),
   ].filter(Boolean))
 }
