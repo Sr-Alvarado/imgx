@@ -10,26 +10,26 @@ import { AccessForm } from '../Session'
     <div class="opening">
       <h1>Imágenes en serie</h1>
       <div>
-        <p>Un diseño, una tabla y una imagen por cada fila.</p>
+        <p>Un diseño, una tabla y una imagen por cada fila. Descárgalas o publícalas en Instagram.</p>
         <a class="button" href="#acceso">Pedir acceso</a>
       </div>
     </div>
-    <Demo client:load />
+    <Demo client:load>
+      <section class="design">
+        <img src="/carteles/plantilla.svg" width="1080" height="1350" loading="lazy" alt={'El mismo cartel sin datos: en lugar de los textos se lee {{taller}}, {{fecha}} y {{lugar}}'} />
+        <div>
+          <h2>Trae tu diseño de Canva</h2>
+          <p>Escribe <code>{'{{taller}}'}</code> donde el texto cambia y pega el enlace. Cada nombre será una columna de tu tabla.</p>
+        </div>
+      </section>
 
-    <section class="design">
-      <img src="/carteles/plantilla.svg" width="1080" height="1350" loading="lazy" alt={'El mismo cartel sin datos: en lugar de los textos se lee {{taller}}, {{fecha}} y {{lugar}}'} />
-      <div>
-        <h2>Trae tu diseño de Canva</h2>
-        <p>Escribe <code>{'{{taller}}'}</code> donde el texto cambia y pega el enlace. Cada nombre será una columna de tu tabla.</p>
-      </div>
-    </section>
-
-    <section class="device">
-      <h2>Se dibujan en tu equipo</h2>
-      <div>
-        <p>No guardamos tus imágenes. Las descargas en un ZIP, en PNG, JPG, WebP, SVG o PDF.</p>
-      </div>
-    </section>
+      <section class="device">
+        <h2>Se dibujan en tu equipo</h2>
+        <div>
+          <p>Las descargas en un ZIP, en PNG, JPG, WebP, SVG o PDF. Solo guardamos las que publicas en Instagram, hasta que salen.</p>
+        </div>
+      </section>
+    </Demo>
 
     <section>
       <CodeDemo client:visible />
@@ -46,16 +46,16 @@ import { AccessForm } from '../Session'
 </Page>
 
 <style>
-  h1, h2, :global(.code-demo h2) { margin: 0; font-stretch: 112%; letter-spacing: -0.035em; }
+  h1, h2, :global(:is(.code-demo, .schedule-demo) h2) { margin: 0; font-stretch: 112%; letter-spacing: -0.035em; }
   h1 { font-size: clamp(46px, 7.6vw, 114px); line-height: 0.92; }
-  h2, :global(.code-demo h2) { font-size: clamp(32px, 4.4vw, 64px); line-height: 1; }
-  p, :global(.code-demo p) { margin: 0 0 18px; font-size: 19px; max-width: 42ch; }
+  h2, :global(:is(.code-demo, .schedule-demo) h2) { font-size: clamp(32px, 4.4vw, 64px); line-height: 1; }
+  p, :global(:is(.code-demo, .schedule-demo) p) { margin: 0 0 18px; font-size: 19px; max-width: 42ch; }
   img { display: block; width: 100%; height: auto; }
   section { display: grid; margin-top: clamp(96px, 13vw, 190px); }
   .opening .button { padding: 20px 44px; font-size: 24px; }
   .opening { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px 48px; align-items: end; padding: 16px 0 32px; }
   .design { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px 80px; align-items: end; }
-  .design h2, :global(.code-demo h2) { margin-bottom: 28px; }
+  .design h2, :global(:is(.code-demo, .schedule-demo) h2) { margin-bottom: 28px; }
   .device { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 28px 80px; align-items: end; }
   .device h2 { font-size: clamp(40px, 7.4vw, 112px); line-height: 0.92; }
   .access { grid-template-columns: minmax(0, 1fr) auto; gap: 40px 80px; align-items: start; scroll-margin-top: 40px; }
