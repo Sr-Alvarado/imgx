@@ -1,3 +1,4 @@
 {
+  "framework": "astro",
   "installCommand": "pnpm install --dir .. --frozen-lockfile && pnpm install --frozen-lockfile"
 }

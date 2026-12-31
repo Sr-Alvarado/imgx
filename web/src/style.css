@@ -13,12 +13,12 @@
 html { scroll-behavior: smooth; }
 body { margin: 0; }
 
-header, main { max-width: 1440px; margin: 0 auto; padding: 0 40px; }
-header { display: flex; justify-content: space-between; align-items: center; min-height: 76px; }
-header a { color: inherit; text-decoration: none; }
-header > a { font-size: 26px; font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; }
-header nav { display: flex; align-items: center; gap: 24px; }
-header nav a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+body > header, main { max-width: 1440px; margin: 0 auto; padding: 0 40px; }
+body > header { display: flex; justify-content: space-between; align-items: center; min-height: 76px; }
+body > header a { color: inherit; text-decoration: none; }
+body > header > a { font-size: 26px; font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; }
+body > header nav { display: flex; align-items: center; gap: 24px; }
+body > header nav a[aria-current] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 main { padding-bottom: 80px; }
 
 button, .button {
@@ -49,53 +49,11 @@ pre { margin: 24px 0; padding: 22px; overflow-x: auto; font-size: 14px; line-hei
 p code { padding: 1px 5px; font-size: 0.9em; color: var(--ink); background: var(--tint); border-radius: 3px; }
 .account { max-width: 1040px; padding-top: 32px; }
 
-.home h1, .home h2 { margin: 0; font-stretch: 112%; letter-spacing: -0.035em; }
-.home h1 { font-size: clamp(38px, 5.6vw, 84px); line-height: 0.96; }
-.home h2 { font-size: clamp(32px, 4.4vw, 64px); line-height: 1; }
-.home p { margin: 0 0 18px; font-size: 19px; max-width: 42ch; }
-.home img { display: block; width: 100%; height: auto; }
-.home > section:not(.demo) { margin-top: clamp(96px, 13vw, 190px); }
-
-.opening { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px 64px; align-items: end; padding: 16px 0 32px; }
-
-.posters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.posters li, .demo tr { transition: opacity 0.2s; }
-.posters[data-active] li:not([data-active]) { opacity: 0.3; }
-.demo table { width: 100%; margin-top: 20px; border-collapse: collapse; table-layout: fixed; }
-.demo caption { padding-bottom: 14px; text-align: left; font-size: 19px; }
-.demo th { padding: 0 0 6px; text-align: left; font-size: 15px; font-weight: 600; }
-.demo th:first-child { width: 40%; }
-.demo th:last-child { width: 72px; }
-.demo td { padding: 0; border-top: 1px solid var(--line); }
-.demo tr:last-child td { border-bottom: 1px solid var(--line); }
-.demo tr[data-active] td { background: var(--tint); }
-.demo input { display: block; width: 100%; height: 44px; padding: 0 8px 0 0; font: inherit; color: inherit; background: none; border: 0; }
-.demo input:focus-visible { outline-offset: -3px; }
-.demo input[type='color'] { padding: 9px 0; cursor: pointer; }
-
-.design { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px 80px; align-items: end; }
-.design h2, .api h2 { margin-bottom: 28px; }
-.device { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 28px 80px; align-items: end; }
-.device h2 { font-size: clamp(40px, 7.4vw, 112px); line-height: 0.92; }
-.api { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 40px; align-items: end; }
-.api pre { margin: 28px 0 0; }
-.access { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px 80px; align-items: start; scroll-margin-top: 40px; }
-
 @media (max-width: 900px) {
-  header, main { padding-inline: 20px; }
-  .opening, .design, .device, .api, .access { grid-template-columns: minmax(0, 1fr); }
-  .opening { padding-top: 12px; }
-  .posters { grid-template-columns: repeat(4, 64vw); gap: 12px; margin-inline: -20px; padding-inline: 20px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
-  .posters li { scroll-snap-align: start; }
-  .demo th:nth-child(2) { width: 98px; }
-  .demo th:nth-child(3) { width: 66px; }
-  .demo th:last-child { width: 44px; }
-  .demo th:first-child { width: auto; }
-  .demo input { font-size: 16px; text-overflow: ellipsis; }
+  body > header, main { padding-inline: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .posters li, .demo tr { transition: none; }
 }
 
 .studio :is(input:not([type='checkbox'], [type='color'], [type='file']), textarea, select) {

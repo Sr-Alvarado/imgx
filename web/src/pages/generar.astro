@@ -1,0 +1,8 @@
+---
+import Page from '../layouts/Page.astro'
+import { PrivateStudio } from '../studio/PrivateStudio'
+---
+
+<Page title="Generar imágenes | imgx">
+  <PrivateStudio client:only="react"><main slot="fallback"><p role="status">Cargando…</p></main></PrivateStudio>
+</Page>

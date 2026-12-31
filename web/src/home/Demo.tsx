@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import './demo.css'
 import type { PosterData } from './poster'
 
 const COLUMNS = ['taller', 'fecha', 'lugar', 'color'] as const

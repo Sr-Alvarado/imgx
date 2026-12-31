@@ -17,7 +17,7 @@ export interface TemplateSummary {
 }
 
 export async function request(token: string, path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
+  const response = await fetch(`${import.meta.env.PUBLIC_API_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
   if (response.ok) return response
   const { error }: { error: ApiFailure } = await response.json()
   throw new ApiError(error.code, error.message)

@@ -1,0 +1,32 @@
+---
+import '@fontsource-variable/archivo/wdth.css'
+import '../style.css'
+import { Navigation } from '../Session'
+
+interface Props {
+  title: string
+  description?: string
+}
+
+const { title, description } = Astro.props
+const page = Astro.url.pathname.replace(/(.)\/$/, '$1')
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description ? <meta name="description" content={description} /> : <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={new URL(page, Astro.site)} />
+    <link rel="icon" href="/icono.svg" />
+  </head>
+  <body>
+    <header>
+      <a href="/">imgx</a>
+      <Navigation client:only="react" page={page} />
+    </header>
+    <slot />
+  </body>
+</html>

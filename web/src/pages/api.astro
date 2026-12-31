@@ -1,10 +1,13 @@
-import { APIKeys } from '@clerk/react'
-import { CanvaExample, Example } from './Example'
+---
+import { CanvaExample, Example } from '../Example'
+import Page from '../layouts/Page.astro'
+import { PrivateKeys } from '../Session'
+---
 
-export const Account = () => (
-  <main className="account">
+<Page title="Tus claves de la API | imgx">
+  <main class="account">
     <h1>Tus claves</h1>
-    <APIKeys />
+    <PrivateKeys client:only="react"><p slot="fallback" role="status">Cargando…</p></PrivateKeys>
     <h2>Tu primera imagen</h2>
     <Example />
     <p>
@@ -18,4 +21,4 @@ export const Account = () => (
       Solo tú puedes ver y usar tus plantillas, y se borran con <code>DELETE /v1/templates/mi-diseno</code>.
     </p>
   </main>
-)
+</Page>

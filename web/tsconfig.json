@@ -9,7 +9,7 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["astro/client"]
   },
-  "include": ["src", "../src/types/opentype.d.ts", "../src/types/svg-to-pdfkit.d.ts", "../src/types/pdfkit-fonts.d.ts"]
+  "include": ["src", ".astro/types.d.ts", "../src/types/opentype.d.ts", "../src/types/svg-to-pdfkit.d.ts", "../src/types/pdfkit-fonts.d.ts"]
 }

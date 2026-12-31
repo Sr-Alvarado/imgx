@@ -10,8 +10,8 @@ export const localization = {
   formFieldInputPlaceholder__apiKeyExpirationDate: 'Elige una fecha',
   waitlist: {
     start: {
-      title: 'Pide acceso',
-      subtitle: 'Revisamos cada petición. Si la aprobamos, te llega un correo para crear tu cuenta.',
+      title: 'Escribe tu correo',
+      subtitle: '',
       formButton: 'Pedir acceso',
       actionText: '¿Ya tienes cuenta?',
       actionLink: 'Entrar',
