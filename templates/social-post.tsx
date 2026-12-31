@@ -102,6 +102,7 @@ function AvatarRow({
               width: compact ? '32px' : '48px',
               height: compact ? '32px' : '48px',
               borderRadius: '50%',
+              objectFit: 'cover',
             },
           },
         },
@@ -251,6 +252,7 @@ export default async function SocialPost(data: Record<string, any>) {
             style: {
               width: '28px',
               height: '28px',
+              objectFit: 'contain',
               opacity: 0.6,
             },
           },

@@ -45,7 +45,7 @@ export async function card(data: Record<string, any>, dark: boolean, children: a
   }, [
     bgImage ? el('img', { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }, undefined, { src: bgImage }) : null,
     el('div', {
-      display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '94%', boxSizing: 'border-box', margin: 24,
+      position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '94%', boxSizing: 'border-box', margin: 24,
       backgroundColor: `rgba(${channel}, ${channel}, ${channel}, ${cardOpacity})`, borderRadius: 24, border: `1px solid ${cardBorder}`, ...style,
     }, children),
     await watermarkNode(data, SIZE, dark ? '#ffffff' : '#000000'),
