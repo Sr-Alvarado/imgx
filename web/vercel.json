@@ -1,4 +1,18 @@
 {
   "framework": "astro",
-  "installCommand": "pnpm install --dir .. --frozen-lockfile && pnpm install --frozen-lockfile"
+  "installCommand": "pnpm install --dir .. --frozen-lockfile && pnpm install --frozen-lockfile",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "cookie",
+          "key": "__client_uat_VmorOoBa",
+          "value": "[1-9].*"
+        }
+      ],
+      "destination": "/generar",
+      "permanent": false
+    }
+  ]
 }
