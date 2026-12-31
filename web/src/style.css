@@ -47,7 +47,8 @@ p { max-width: 60ch; color: var(--soft); }
 
 pre { margin: 24px 0; padding: 22px; overflow-x: auto; font-size: 14px; line-height: 1.6; color: #fff; background: var(--ink); border-radius: 4px; }
 p code { padding: 1px 5px; font-size: 0.9em; color: var(--ink); background: var(--tint); border-radius: 3px; }
-.account { max-width: 1040px; padding-top: 32px; }
+.account { max-width: 1040px; padding-top: 48px; }
+.account h1 { margin-bottom: 36px; font-size: clamp(38px, 5.6vw, 72px); font-stretch: 112%; letter-spacing: -0.035em; line-height: 1; }
 
 @media (max-width: 900px) {
   body > header, main { padding-inline: 20px; }

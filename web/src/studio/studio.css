@@ -131,29 +131,6 @@ fieldset { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px 16px 16px
 .pager { display: flex; gap: 14px; align-items: center; font-size: 15px; font-variant-numeric: tabular-nums; }
 .pager button.quiet { padding: 4px 14px; font-size: 20px; line-height: 1.2; background: #fff; }
 
-.back { font-size: 17px; font-weight: 600; }
-.notice { margin: 0 0 24px; padding: 14px 18px; background: #fff4d1; border-radius: 4px; }
-.post-fields { display: grid; gap: 20px; }
-.post-fields .field { display: block; margin-bottom: 16px; }
-.choice { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
-.choice label { display: flex; gap: 8px; align-items: center; }
-.choice small, .choice .error, .schedule { flex-basis: 100%; }
-.schedule { display: flex; flex-wrap: wrap; gap: 10px; }
-.schedule > * { flex: 1 1 180px; }
-.posts { margin: 0; padding: 0; list-style: none; }
-.posts li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); }
-.posts li[aria-current] { background: #edf0fd; }
-.posts .tile { display: flex; gap: 14px; align-items: center; }
-.posts .tile b { margin: 0; font-size: 15px; }
-.posts img { width: 52px; height: 65px; object-fit: contain; background: var(--tint); }
-.workspace .posts input[type='datetime-local'] { width: auto; }
-.posts .error { grid-column: 1 / -1; }
-.instagram { display: flex; flex-direction: column; gap: 10px; width: min(100%, 420px); min-height: 0; margin-block: auto; padding: 14px; overflow-y: auto; background: #fff; border-radius: 4px; }
-.instagram .canvas { display: block; flex: none; }
-.instagram .canvas img { height: auto; max-height: 56dvh; }
-.instagram p { white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
-.instagram .comment { padding-top: 10px; border-top: 1px solid var(--line); }
-
 @media (max-width: 900px) {
   main.workspace { grid-template: none / minmax(0, 1fr); height: auto; }
   .bar { position: sticky; top: 0; z-index: 2; padding: 10px 20px; background: #fff; }
@@ -163,7 +140,6 @@ fieldset { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 12px 16px 16px
   .preview { grid-row: 2; height: 46dvh; padding: 16px 20px; }
   .data { padding: 24px 20px 60px; }
   .table thead button { opacity: 1; }
-  .posts li > input[type='datetime-local'] { grid-column: 2 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   a.tile .cover, .import .cover { transition: none; }

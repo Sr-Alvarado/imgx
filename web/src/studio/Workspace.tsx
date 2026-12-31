@@ -89,7 +89,7 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
   const [chosenRow, setChosenRow] = useState(0)
   const [format, setFormat] = useState<OutputFormat>(draft?.format ?? 'png')
   const [isFitted, setIsFitted] = useState(draft?.isFitted ?? false)
-  const [post, setPost] = useState<PostForm>(draft?.post ?? EMPTY_POST)
+  const [post, setPost] = useState<PostForm>({ ...EMPTY_POST, ...draft?.post })
   const [isPublishing, setIsPublishing] = useState(false)
   const [drawnRows, setDrawnRows] = useState<DrawnRow[]>()
   const [isUnsaved, setIsUnsaved] = useState(false)
@@ -270,7 +270,6 @@ function Editor({ template, draftId, pool, getToken, details: { schema, example:
   if (isPublishing) {
     return (
       <PublishStep
-        title={template.title}
         rows={drawnRows}
         isCarousel={isCarousel}
         form={post}

@@ -61,7 +61,9 @@ export function Posts() {
             <li key={id}>
               <Thumbnail api={api} post={post} />
               <div>
-                <b data-status={status}>{STATUS[status]}</b> {DATE.format(new Date(scheduledFor))}{content.kind === 'story' && ' · Historia'}
+                <b data-status={status}>{STATUS[status]}</b>
+                {content.kind === 'story' ? 'Historia' : post.images > 1 && `${post.images} imágenes`}
+                <time dateTime={scheduledFor}>{DATE.format(new Date(scheduledFor))}</time>
                 {content.caption && <p>{content.caption}</p>}
                 {problem && <strong className="error">{describeError({ code: problem, message: problem })}</strong>}
               </div>

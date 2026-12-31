@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../api'
 import { describeError } from '../engine/messages'
 import { publishing, type PublisherState } from '../publishing'
-import { contentOf, dateOf, localTime, type PostForm } from './post'
-import { Pager } from './Preview'
+import { contentOf, dateOf, localTime, MAX_IMAGES, onePerRow, textsOf, withRows, type PlannedPost, type PostForm, type Texts } from './post'
+import { PostBoard, type BoardImage } from './PostBoard'
+import './publish.css'
 import { variablesIn } from './table'
 
 export interface DrawnRow {
@@ -14,7 +15,6 @@ export interface DrawnRow {
 }
 
 interface PublishStepProps {
-  title: string
   rows?: DrawnRow[]
   isCarousel: boolean
   form: PostForm
@@ -24,77 +24,89 @@ interface PublishStepProps {
   onBack: () => void
 }
 
-interface Shown extends DrawnRow {
-  urls: string[]
-}
-
 const CAPTION_LENGTH = 2200
 const INTERVALS = [[0, 'Todos a la vez'], [1, 'Uno cada día'], [2, 'Uno cada 2 días'], [7, 'Uno cada semana']] as const
+const HOUR_MS = 3_600_000
 
-const plural = (count: number) => count === 1 ? '1 post' : `${count} posts`
+const plural = (count: number, kind: PostForm['kind']) => kind === 'story' ? count === 1 ? '1 historia' : `${count} historias` : count === 1 ? '1 post' : `${count} posts`
 
-export function PublishStep({ title, rows, isCarousel, form, onForm, valuesOf, columnTitles, onBack }: PublishStepProps) {
+export function PublishStep({ rows, isCarousel, form, onForm, valuesOf, columnTitles, onBack }: PublishStepProps) {
   const { getToken } = useAuth()
   const [api] = useState(() => publishing(getToken))
   const [publisher, setPublisher] = useState<PublisherState>()
   const [error, setError] = useState<string>()
-  const [shown, setShown] = useState<Shown[]>([])
-  const [skipped, setSkipped] = useState<Set<number>>(new Set())
-  const [dates, setDates] = useState<Record<number, string>>({})
+  const [images, setImages] = useState<Map<number, BoardImage>>()
   const [failures, setFailures] = useState<Record<number, string>>({})
   const [sent, setSent] = useState<Set<number>>(new Set())
   const [isSending, setIsSending] = useState(false)
-  const [chosen, setChosen] = useState(0)
-  const [slide, setSlide] = useState(0)
+  const [shown, setShown] = useState({ row: 0, slide: 0 })
 
   const explain = (err: unknown) => err instanceof ApiError ? describeError(err) : 'No hay conexión con el servidor'
 
   useEffect(() => { api.publisher().then(setPublisher, err => setError(explain(err))) }, [])
   useEffect(() => {
-    const drawn = rows?.map(row => ({ ...row, urls: row.images.map(image => URL.createObjectURL(image)) })) ?? []
-    setShown(drawn)
-    return () => drawn.forEach(({ urls }) => urls.forEach(url => URL.revokeObjectURL(url)))
+    if (!rows) return
+    const drawn = rows.map(({ row, name, images }): [number, BoardImage] => [row, { row, name, urls: images.map(image => URL.createObjectURL(image)) }])
+    setImages(new Map(drawn))
+    return () => drawn.forEach(([, { urls }]) => urls.forEach(url => URL.revokeObjectURL(url)))
   }, [rows])
 
-  const username = publisher?.accounts.find(({ id }) => id === publisher.account)?.username
-  const chosenRows = shown.filter(({ row }) => !skipped.has(row) && !sent.has(row))
-  const dateFor = (row: number) => dates[row] ?? dateOf(form, chosenRows.findIndex(item => item.row === row))
-  const contents = new Map(shown.map(({ row }) => [row, contentOf(form, valuesOf(row))]))
-  const unknown = variablesIn([...contents.values()])[0]
-  const isTooLong = chosenRows.some(({ row }) => contents.get(row)!.caption.length > CAPTION_LENGTH)
-  const isPast = form.isScheduled && chosenRows.some(({ row }) => !dateFor(row) || new Date(dateFor(row)) < new Date())
-  const current = shown[Math.min(chosen, shown.length - 1)]
   const isStory = form.kind === 'story'
+  const username = publisher?.accounts.find(({ id }) => id === publisher.account)?.username
+  const rowNumbers = [...images?.keys() ?? []]
+  const posts = withRows(form.posts, rowNumbers)
+  const chosen = posts.filter(({ rows: [first], isSkipped }) => !isSkipped && !sent.has(first))
+  const dateFor = (post: PlannedPost) => post.date ?? dateOf(form, chosen.indexOf(post))
+  const contents = new Map(posts.map(post => [post, contentOf(form.kind, textsOf(form, post), valuesOf(post.rows[0]))]))
   const change = (part: Partial<PostForm>) => onForm({ ...form, ...part })
+  const setCalendar = (part: Partial<PostForm>) => change({ ...part, posts: posts.map(({ date: _, ...post }) => post) })
+
+  const unknown = isStory ? undefined : variablesIn(chosen.map(post => contents.get(post)))[0]
+  const isTooLong = !isStory && chosen.some(post => contents.get(post)!.caption.length > CAPTION_LENGTH)
+  const isPast = form.isScheduled && chosen.some(post => !dateFor(post) || new Date(dateFor(post)) < new Date())
+
+  const current = posts.find(post => post.rows.includes(shown.row)) ?? posts[0]
+  const slides = current?.rows.flatMap(row => images!.get(row)!.urls.map((url, slide) => ({ row, slide, url }))) ?? []
+  const position = Math.max(0, slides.findIndex(({ row, slide }) => row === shown.row && slide === shown.slide))
+  const texts = current && textsOf(form, current)
+  const write = (part: Partial<Texts>) => {
+    const written = { ...texts!, ...part }
+    change(form.areTextsShared ? { texts: written } : { posts: posts.map(post => post === current ? { ...post, texts: written } : post) })
+  }
 
   const submit = async () => {
     setIsSending(true)
     setFailures({})
-    const delivered = new Set(sent)
-    for (const { row, images } of chosenRows) {
+    const files = new Map(rows!.map(({ row, images }) => [row, images]))
+    let failed = 0
+    for (const post of chosen) {
       try {
-        await api.create(contents.get(row)!, form.isScheduled ? new Date(dateFor(row)).toISOString() : undefined, images)
-        delivered.add(row)
-        setSent(new Set(delivered))
+        await api.create(contents.get(post)!, form.isScheduled ? new Date(dateFor(post)).toISOString() : undefined, post.rows.flatMap(row => files.get(row)!))
+        setSent(done => new Set([...done, ...post.rows]))
       } catch (err) {
-        setFailures(found => ({ ...found, [row]: explain(err) }))
+        failed++
+        setFailures(found => ({ ...found, [post.rows[0]]: explain(err) }))
       }
     }
     setIsSending(false)
-    if (chosenRows.every(({ row }) => delivered.has(row))) location.href = '/publicaciones'
+    if (!failed) location.href = '/publicaciones'
   }
 
-  const columns = columnTitles.length > 0 && <small>Puedes usar columnas: <code>{`{{${columnTitles[0]}}}`}</code></small>
+  const canGroup = !isStory && !isCarousel
+  const account = username ?? 'tu_cuenta'
 
   return (
-    <main className="workspace">
+    <main className="workspace publish">
       <div className="bar">
         <button type="button" className="link back" disabled={isSending} onClick={onBack}>‹ Volver al diseño</button>
-        <h1>{title}</h1>
+        <div className="segments" role="group" aria-label="Tipo">
+          <label><input type="radio" name="kind" checked={!isStory} onChange={() => change({ kind: 'feed' })} />Feed</label>
+          <label title={isCarousel ? 'Un carrusel solo puede ir en el feed' : undefined}><input type="radio" name="kind" checked={isStory} disabled={isCarousel} onChange={() => change({ kind: 'story', posts: onePerRow(rowNumbers) })} />Historia</label>
+        </div>
         <div className="output">
-          {isSending && <span role="status">Enviando {plural(chosenRows.length)}…</span>}
-          <button type="button" disabled={!username || !chosenRows.length || isSending || isPast || isTooLong || unknown !== undefined} onClick={submit}>
-            {form.isScheduled ? 'Programar' : 'Publicar'} {plural(chosenRows.length)}
+          {isSending && <span role="status">Enviando…</span>}
+          <button type="button" disabled={!username || !chosen.length || isSending || isPast || isTooLong || unknown !== undefined} onClick={submit}>
+            {form.isScheduled ? 'Programar' : 'Publicar'} {plural(chosen.length, form.kind)}
           </button>
         </div>
       </div>
@@ -102,86 +114,84 @@ export function PublishStep({ title, rows, isCarousel, form, onForm, valuesOf, c
       <div className="data">
         {error && <strong className="error" role="alert">{error}</strong>}
         {(publisher || error) && !username && <p className="notice">Para publicar, conecta tu Instagram en <a href="/configuracion">Configuración</a>. Lo que escribas aquí se guarda.</p>}
-        <section className="post-fields">
-          <fieldset className="choice">
-            <legend>Tipo</legend>
-            <label><input type="radio" name="kind" checked={!isStory} onChange={() => change({ kind: 'feed' })} /> Feed</label>
-            <label><input type="radio" name="kind" checked={isStory} disabled={isCarousel} onChange={() => change({ kind: 'story' })} /> Historia</label>
-            {isCarousel && <small>Un carrusel solo puede ir en el feed.</small>}
-          </fieldset>
-          {!isStory && (
+        <div className="heading">
+          <h1>{images ? plural(posts.length, form.kind) : 'Publicar'}</h1>
+          {canGroup && rowNumbers.length > 1 && (
             <>
-              <label className="field">
-                <span className="title"><b>Descripción</b></span>
-                <textarea rows={4} value={form.caption} onChange={event => change({ caption: event.target.value })} />
-                {columns}
-                {isTooLong && <strong className="error">Pasa de {CAPTION_LENGTH} caracteres</strong>}
-              </label>
-              <label className="field">
-                <span className="title"><b>Primer comentario</b></span>
-                <textarea rows={2} value={form.firstComment} onChange={event => change({ firstComment: event.target.value })} />
-              </label>
+              <div className="actions">
+                <button type="button" className="quiet" aria-pressed={posts.every(post => post.rows.length === 1)} disabled={isSending || sent.size > 0} onClick={() => change({ posts: onePerRow(rowNumbers) })}>Cada imagen, un post</button>
+                <button type="button" className="quiet" aria-pressed={posts.length === 1} disabled={isSending || sent.size > 0 || rowNumbers.length > MAX_IMAGES} title={rowNumbers.length > MAX_IMAGES ? `Un post admite hasta ${MAX_IMAGES} imágenes` : undefined} onClick={() => change({ posts: [{ ...posts[0], rows: rowNumbers }] })}>Todas en un post</button>
+              </div>
+              <p>Arrastra una imagen junto a otra para juntarlas, o elígelas con su círculo.</p>
             </>
           )}
-          {unknown !== undefined && <strong className="error" role="alert">No hay una columna «{unknown}»</strong>}
-          <fieldset className="choice">
-            <legend>Cuándo</legend>
-            <label><input type="radio" name="when" checked={!form.isScheduled} onChange={() => change({ isScheduled: false })} /> Ahora</label>
-            <label><input type="radio" name="when" checked={form.isScheduled} onChange={() => change({ isScheduled: true, start: form.start || localTime(new Date(Date.now() + 3_600_000)) })} /> Programar</label>
-            {form.isScheduled && (
-              <span className="schedule">
-                <input type="datetime-local" aria-label="Fecha del primer post" value={form.start} onChange={(event) => { change({ start: event.target.value }); setDates({}) }} />
-                {shown.length > 1 && <select aria-label="Cada cuánto" value={form.daysBetween} onChange={(event) => { change({ daysBetween: Number(event.target.value) }); setDates({}) }}>{INTERVALS.map(([days, name]) => <option key={days} value={days}>{name}</option>)}</select>}
-              </span>
-            )}
-            {isPast && <strong className="error">Hay una fecha que ya pasó o está vacía</strong>}
-          </fieldset>
-          {!isStory && (
-            <details>
-              <summary>Más opciones</summary>
-              <label className="field">
-                <span className="title"><b>Colaboradores</b></span>
-                <input value={form.collaborators} placeholder="ana, taller.sur" onChange={event => change({ collaborators: event.target.value })} />
-                <small>Hasta 3 cuentas. Si aceptan, el post sale también en su perfil.</small>
-              </label>
-              <label className="field">
-                <span className="title"><b>Texto alternativo</b></span>
-                <textarea rows={2} value={form.altText} onChange={event => change({ altText: event.target.value })} />
-                <small>Describe la imagen a quien no puede verla.</small>
-              </label>
-            </details>
-          )}
-        </section>
-
-        <section>
-          <div className="heading"><h2>{shown.length === 1 ? 'Tu post' : 'Tus posts'}</h2></div>
-          {!rows && <p role="status">Dibujando las imágenes…</p>}
-          {rows?.length === 0 && <p>Ninguna fila está completa. Vuelve al diseño y corrígela.</p>}
-          <ul className="posts">
-            {shown.map(({ row, name, urls }, index) => (
-              <li key={row} aria-current={current?.row === row || undefined}>
-                <input type="checkbox" aria-label={`Publicar ${name}`} checked={!skipped.has(row) && !sent.has(row)} disabled={sent.has(row) || isSending} onChange={() => setSkipped(new Set(skipped.symmetricDifference(new Set([row]))))} />
-                <button type="button" className="tile" onClick={() => { setChosen(index); setSlide(0) }}><img src={urls[0]} alt="" /><b>{name}</b></button>
-                {sent.has(row) ? <span>Enviado</span> : form.isScheduled && !skipped.has(row) && <input type="datetime-local" aria-label={`Fecha de ${name}`} value={dateFor(row)} onChange={event => setDates({ ...dates, [row]: event.target.value })} />}
-                {failures[row] && <strong className="error" role="alert">{failures[row]}</strong>}
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
+        {!images && <p role="status">Dibujando las imágenes…</p>}
+        {images?.size === 0 && <p>Ninguna fila está completa. Vuelve al diseño y corrígela.</p>}
+        {current && (
+          <PostBoard
+            posts={posts}
+            noun={isStory ? 'Historia' : 'Post'}
+            images={images!}
+            canGroup={canGroup}
+            current={current}
+            sent={sent}
+            failures={failures}
+            isSending={isSending}
+            dateFor={form.isScheduled ? dateFor : undefined}
+            onPosts={arranged => change({ posts: arranged })}
+            onShow={(row, slide) => setShown({ row, slide })}
+          />
+        )}
       </div>
 
-      <section className="preview" aria-label="Vista previa">
-        {current && (
-          <article className="instagram" data-kind={form.kind}>
-            <b>{username ?? 'tu_cuenta'}</b>
-            <div className="canvas"><img src={current.urls[slide]} alt="Imagen del post" /></div>
-            {!isStory && contents.get(current.row)!.caption && <p><b>{username ?? 'tu_cuenta'}</b> {contents.get(current.row)!.caption}</p>}
-            {!isStory && contents.get(current.row)!.firstComment && <p className="comment"><b>{username ?? 'tu_cuenta'}</b> {contents.get(current.row)!.firstComment}</p>}
-          </article>
+      <aside aria-label="El post elegido">
+        {texts && (
+          <>
+            <article className="instagram" data-kind={form.kind}>
+              <header><i>{account[0].toUpperCase()}</i><b>{account}</b></header>
+              <div className="shown">
+                <img src={slides[position].url} alt="Imagen del post" />
+                {position > 0 && <button type="button" aria-label="Imagen anterior" onClick={() => setShown(slides[position - 1])}>‹</button>}
+                {position < slides.length - 1 && <button type="button" aria-label="Imagen siguiente" onClick={() => setShown(slides[position + 1])}>›</button>}
+              </div>
+              {slides.length > 1 && <div className="dots" aria-label={`Imagen ${position + 1} de ${slides.length}`}>{slides.map((_, index) => <i key={index} data-active={index === position || undefined} />)}</div>}
+              {!isStory && (
+                <div className="texts">
+                  <label><b>Descripción</b><textarea rows={3} placeholder="Escribe la descripción…" value={texts.caption} disabled={isSending} onChange={event => write({ caption: event.target.value })} /></label>
+                  <label><b>Primer comentario</b><textarea rows={1} placeholder="Escribe un comentario…" value={texts.firstComment} disabled={isSending} onChange={event => write({ firstComment: event.target.value })} /></label>
+                  {columnTitles.length > 0 && <small>{variablesIn(texts).length > 0 ? <>Se publicará: {contents.get(current)!.caption || contents.get(current)!.firstComment}</> : <>Usa <code>{`{{${columnTitles[0]}}}`}</code> para poner el dato de cada fila.</>}</small>}
+                </div>
+              )}
+            </article>
+            {isTooLong && <strong className="error" role="alert">Una descripción pasa de {CAPTION_LENGTH} caracteres</strong>}
+            {unknown !== undefined && <strong className="error" role="alert">No hay una columna «{unknown}»</strong>}
+            {!isStory && posts.length > 1 && <label className="check"><input type="checkbox" checked={form.areTextsShared} onChange={event => change({ areTextsShared: event.target.checked })} /> Los mismos textos en todos los posts</label>}
+            <section>
+              <div className="segments" role="group" aria-label="Cuándo">
+                <label><input type="radio" name="when" checked={!form.isScheduled} onChange={() => change({ isScheduled: false })} />Ahora</label>
+                <label><input type="radio" name="when" checked={form.isScheduled} onChange={() => change({ isScheduled: true, start: form.start || localTime(new Date(Date.now() + HOUR_MS)) })} />Programar</label>
+              </div>
+              {form.isScheduled && (
+                <div className="schedule">
+                  <input type="datetime-local" aria-label="Fecha del primer post" value={form.start} onChange={event => setCalendar({ start: event.target.value })} />
+                  {posts.length > 1 && <select aria-label="Cada cuánto" value={form.daysBetween} onChange={event => setCalendar({ daysBetween: Number(event.target.value) })}>{INTERVALS.map(([days, name]) => <option key={days} value={days}>{name}</option>)}</select>}
+                </div>
+              )}
+              {isPast && <strong className="error">Hay una fecha que ya pasó o está vacía</strong>}
+            </section>
+            {!isStory && (
+              <details>
+                <summary>Colaboradores y texto alternativo</summary>
+                <label><b>Colaboradores</b><input value={texts.collaborators} placeholder="ana, taller.sur" onChange={event => write({ collaborators: event.target.value })} /></label>
+                <small>Hasta 3 cuentas. Si aceptan, el post sale también en su perfil.</small>
+                <label><b>Texto alternativo</b><textarea rows={2} value={texts.altText} onChange={event => write({ altText: event.target.value })} /></label>
+                <small>Describe la imagen a quien no puede verla.</small>
+              </details>
+            )}
+          </>
         )}
-        {current && current.urls.length > 1 && <Pager name="Imagen" position={slide} total={current.urls.length} onMove={setSlide} />}
-        {shown.length > 1 && <Pager name="Post" position={shown.indexOf(current)} total={shown.length} onMove={(position) => { setChosen(position); setSlide(0) }} />}
-      </section>
+      </aside>
     </main>
   )
 }
