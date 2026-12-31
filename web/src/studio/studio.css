@@ -23,9 +23,18 @@ button.link:hover { color: var(--ink); background: none; }
 
 .gallery { padding-top: 20px; }
 .gallery h1 { font-size: clamp(38px, 5.6vw, 72px); font-stretch: 112%; letter-spacing: -0.035em; line-height: 1; margin-bottom: 36px; }
-.gallery ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 36px 16px; margin: 0; padding: 0; list-style: none; }
-.gallery li { position: relative; }
-.gallery li > button.quiet { margin-top: 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 36px 16px; margin: 0; padding: 0; list-style: none; }
+.cards > li { position: relative; }
+.gallery summary { margin-top: 48px; padding: 14px 0; font-size: 20px; font-weight: 700; cursor: pointer; }
+.menu { position: absolute; top: 10px; right: 10px; }
+.menu > button { padding: 2px 12px; font-size: 20px; line-height: 1.3; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.menu ul { position: absolute; top: calc(100% + 6px); right: 0; z-index: 1; min-width: 150px; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid var(--ink); border-radius: 4px; }
+.menu li button { width: 100%; padding: 8px 10px; font-size: 15px; font-weight: 500; text-align: left; color: var(--ink); background: none; }
+.menu li button:hover { background: var(--tint); }
+.flags { position: absolute; top: 10px; left: 10px; right: 70px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 700; }
+.flags span { padding: 3px 10px; background: #fff; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
+.flags [data-flag='carousel'] { background: #f7b500; box-shadow: none; }
+.flags [data-flag='shared'] { color: #fff; background: var(--mark); box-shadow: none; }
 .tile { display: block; width: 100%; padding: 0; font-weight: 400; text-align: left; text-decoration: none; color: inherit; background: none; border-radius: 0; }
 .tile:hover { background: none; }
 .tile b { display: block; margin-top: 12px; font-size: 19px; line-height: 1.2; }
@@ -41,8 +50,10 @@ a.tile:hover .cover { outline-width: 5px; }
 .gallery dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .gallery form { display: grid; gap: 18px; }
 .gallery form p { margin: 0; }
-.gallery form h2 { font-size: 32px; font-stretch: 112%; letter-spacing: -0.03em; }
+.gallery dialog h2 { margin-bottom: 18px; font-size: 32px; font-stretch: 112%; letter-spacing: -0.03em; }
 .gallery form label { font-weight: 600; }
+.gallery form ul { margin: 0; padding: 0; list-style: none; }
+.gallery form li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 8px 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); }
 .gallery form div:not(.actions) { display: grid; grid-template-columns: 1fr 100px; gap: 12px; }
 
 main.workspace { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); max-width: none; height: calc(100dvh - 76px); min-height: 480px; padding: 0; }

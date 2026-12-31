@@ -122,7 +122,7 @@ export function slides({ title, points }: Record<string, any>) {
 - `config.title` is the name people read; without it, the web shows `config.name`.
 - A field takes its label from `.meta({ title: 'Frase', description: 'Texto principal' })`. In a list of options, `labels: { dark: 'Oscuro' }` names each one.
 - `my-template.example.json`, beside the template, holds complete data. The web draws it as the cover and as the preview while the fields are empty. Its images live in `backgrounds/`.
-- The API shows a template only to the administrator (`ADMIN_ID`) unless its name is in `PUBLIC_TEMPLATES`.
+- The API shows a template only to the administrator (`ADMIN_ID`) and to the people it is shared with, unless its name is in `PUBLIC_TEMPLATES`. The title and description written on the web replace those of `config`.
 
 ## Engine Tools (`imgx`)
 

@@ -46,10 +46,13 @@ const canvaImport = z.object({
   url: z.url({ protocol: /^https$/, hostname: /^(www\.)?canva\.(com|link)$/, error: 'use a https://canva.link or https://www.canva.com link' }),
   page: z.int().positive().default(1),
 }).strict()
+const templateDetails = z.object({ title: z.string().trim().min(1).max(80), description: z.string().trim().max(200) }).strict()
+const shareWith = z.object({ email: z.email().toLowerCase() }).strict()
 
 allowOnlyPublicNetwork()
 await bootstrap()
 const assets = localAssets(onlyBackgrounds)
+const engineTemplates = await listTemplates(assets)
 const clerk = createClerkClient({ secretKey: env.CLERK_SECRET_KEY })
 const store = await templateStore(env.TURSO_DATABASE_URL, env.TURSO_AUTH_TOKEN)
 const pool = new Piscina({
@@ -58,7 +61,7 @@ const pool = new Piscina({
   maxThreads: 1,
 })
 
-const failure = (status: 400 | 404 | 409, code: string, message: string) =>
+const failure = (status: 400 | 403 | 404 | 409, code: string, message: string) =>
   new HTTPException(status, { res: Response.json({ error: { code, message } }, { status }) })
 
 const parse = <T>(schema: z.ZodType<T>, value: unknown): T => {
@@ -100,18 +103,40 @@ const authenticate = bearerAuth({
 })
 
 const isPublic = (name: string) => env.PUBLIC_TEMPLATES.includes(name)
-const canUse = (owner: string, name: string) => owner === env.ADMIN_ID || isPublic(name)
-const sharedTemplates = async (owner: string) => (await listTemplates(assets)).filter(({ name }) => canUse(owner, name))
 
-async function ownDocument(owner: string, name: string) {
-  const document = await store.find(owner, name)
-  if (!document && !canUse(owner, name)) throw new TemplateNotFoundError(name, 'the public templates')
-  return document
+/** The templates of the engine that a person can use. */
+async function libraryOf(user: string) {
+  const shared = await store.sharedBy(env.ADMIN_ID, user)
+  return engineTemplates.filter(({ name }) => user === env.ADMIN_ID || isPublic(name) || shared.includes(name))
 }
 
-async function templateSource(owner: string, name: string) {
-  const document = await ownDocument(owner, name)
+/** Who owns the template a person calls by that name; without a document, it belongs to the engine. */
+async function findAccess(user: string, name: string) {
+  const stored = await store.find(user, name)
+  if (stored) return stored
+  if ((await libraryOf(user)).some(template => template.name === name)) return { owner: env.ADMIN_ID, document: undefined }
+}
+
+async function access(user: string, name: string) {
+  const found = await findAccess(user, name)
+  if (!found) throw new TemplateNotFoundError(name, 'the templates of this person')
+  return found
+}
+
+async function owned(user: string, name: string) {
+  const found = await access(user, name)
+  if (found.owner !== user) throw failure(403, 'NOT_OWNER', 'Only the owner of the template can do that')
+  return found
+}
+
+async function templateSource(user: string, name: string) {
+  const { document } = await access(user, name)
   return document ? { document } : assets.template(name)
+}
+
+async function findPerson(email: string) {
+  const { data } = await clerk.users.getUserList({ emailAddress: [email] })
+  return data.find(({ emailAddresses }) => emailAddresses.some(({ emailAddress, verification }) => emailAddress.toLowerCase() === email && verification?.status === 'verified'))
 }
 
 const app = new Hono<Env>()
@@ -119,15 +144,17 @@ app.use(logger())
 app.get('/health', c => c.json({ ok: true }))
 app.use('/v1/*', cors({ origin: env.WEB_ORIGIN, allowHeaders: ['Authorization', 'Content-Type'], maxAge: 86400 }), authenticate)
 app.get('/v1/templates', async (c) => {
-  const [own, shared] = await Promise.all([store.list(c.get('owner')), sharedTemplates(c.get('owner'))])
-  return c.json([...own.map(template => ({ ...template, title: template.name, own: true, private: true })),
-    ...shared.map(({ fonts: _, ...template }) => ({ ...template, own: false, private: !isPublic(template.name) })),
-  ])
+  const user = c.get('owner')
+  const [stored, library, libraryDetails, archived, people] = await Promise.all([store.list(user), libraryOf(user), store.details(env.ADMIN_ID), store.archived(user), store.shareCounts(user)])
+  return c.json([
+    ...stored.map(({ owner, ...template }) => ({ ...template, owned: owner === user, imported: true, public: false, carousel: false })),
+    ...library.map(({ fonts: _, isCarousel, ...template }) => ({ ...template, ...libraryDetails.get(template.name), owned: user === env.ADMIN_ID, imported: false, public: isPublic(template.name), carousel: isCarousel })),
+  ].map(template => ({ ...template, archived: archived.includes(template.name), sharedWith: template.owned ? people.get(template.name) ?? 0 : 0 })))
 })
 app.post('/v1/templates', async (c) => {
   const { name, url, page } = await readJson(c, canvaImport)
   const taken = failure(409, 'TEMPLATE_EXISTS', `There is already a template called "${name}"`)
-  if ((await sharedTemplates(c.get('owner'))).some(template => template.name === name)) throw taken
+  if (await findAccess(c.get('owner'), name)) throw taken
   const design = await fetchCanvaDesign(url)
   if (!design.pages[page - 1]) throw new CanvaPageNotFoundError(String(page), design.pages.length)
   const document = await importCanvaPage(design, page - 1, name)
@@ -136,16 +163,58 @@ app.post('/v1/templates', async (c) => {
 })
 app.get('/v1/templates/:name{[\\w-]+}', async (c) => {
   const name = c.req.param('name')
-  return c.json(describeTemplate(openTemplate(name, await templateSource(c.get('owner'), name))))
+  const { owner, document } = await access(c.get('owner'), name)
+  const template = openTemplate(name, document ? { document } : await assets.template(name))
+  return c.json({ ...describeTemplate(template), ...(await store.details(owner)).get(name) })
 })
 app.get('/v1/templates/:name{[\\w-]+}/source', async c => c.json(await templateSource(c.get('owner'), c.req.param('name'))))
+app.patch('/v1/templates/:name{[\\w-]+}', async (c) => {
+  const name = c.req.param('name')
+  const details = await readJson(c, templateDetails)
+  await owned(c.get('owner'), name)
+  await store.describe(c.get('owner'), name, details)
+  return c.body(null, 204)
+})
 app.delete('/v1/templates/:name{[\\w-]+}', async (c) => {
-  if (!await store.remove(c.get('owner'), c.req.param('name'))) throw failure(404, 'TEMPLATE_NOT_FOUND', 'You have no template with that name')
+  const name = c.req.param('name')
+  const { document } = await owned(c.get('owner'), name)
+  if (!document) throw failure(409, 'TEMPLATE_OF_ENGINE', 'The templates of the engine are removed from their repository')
+  await store.remove(c.get('owner'), name)
+  return c.body(null, 204)
+})
+app.put('/v1/templates/:name{[\\w-]+}/archive', async (c) => {
+  await access(c.get('owner'), c.req.param('name'))
+  await store.archive(c.get('owner'), c.req.param('name'))
+  return c.body(null, 204)
+})
+app.delete('/v1/templates/:name{[\\w-]+}/archive', async (c) => {
+  await store.restore(c.get('owner'), c.req.param('name'))
+  return c.body(null, 204)
+})
+app.get('/v1/templates/:name{[\\w-]+}/shares', async (c) => {
+  await owned(c.get('owner'), c.req.param('name'))
+  return c.json(await store.shares(c.get('owner'), c.req.param('name')))
+})
+app.post('/v1/templates/:name{[\\w-]+}/shares', async (c) => {
+  const name = c.req.param('name')
+  const { email } = await readJson(c, shareWith)
+  const { document } = await owned(c.get('owner'), name)
+  if (!document && isPublic(name)) throw failure(409, 'ALREADY_PUBLIC', 'Everybody can already use this template')
+  const person = await findPerson(email)
+  if (!person) throw failure(404, 'PERSON_NOT_FOUND', 'Nobody has an account with that email')
+  if (person.id === c.get('owner')) throw failure(409, 'SHARED_WITH_YOURSELF', 'The template is already yours')
+  const taken = await findAccess(person.id, name)
+  if (taken && taken.owner !== c.get('owner')) throw failure(409, 'PERSON_HAS_NAME', 'That person already has another template with this name')
+  await store.share(c.get('owner'), name, { user: person.id, email })
+  return c.json({ user: person.id, email }, 201)
+})
+app.delete('/v1/templates/:name{[\\w-]+}/shares/:user', async (c) => {
+  await store.unshare(c.get('owner'), c.req.param('name'), c.req.param('user'))
   return c.body(null, 204)
 })
 app.get('/v1/fonts/:name{[\\w-]+}', async (c) => {
   const name = c.req.param('name')
-  if (name !== DEFAULT_FONT && !(await sharedTemplates(c.get('owner'))).some(({ fonts }) => fonts.includes(name))) throw new FontNotFoundError(name)
+  if (name !== DEFAULT_FONT && !(await libraryOf(c.get('owner'))).some(({ fonts }) => fonts.includes(name))) throw new FontNotFoundError(name)
   return c.body(await assets.font(name), 200, { 'Content-Type': 'font/ttf', 'Cache-Control': 'private, max-age=86400' })
 })
 app.get('/v1/images', async (c) => {
@@ -163,7 +232,7 @@ app.post(
     const { format, slides, fit } = parse(query, c.req.query())
     const data = await readJson(c, body)
     const name = c.req.param('name')
-    const document = await ownDocument(c.get('owner'), name)
+    const { document } = await access(c.get('owner'), name)
     const images: RenderedImage[] | Failure = await pool.run({ name, document, data, format, only: slides, fit } satisfies RenderTask)
     if ('error' in images) return c.json({ error: images.error }, images.status)
     const contentType = CONTENT_TYPES[format]

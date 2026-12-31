@@ -14,8 +14,15 @@ export interface TemplateSummary {
   name: string
   title: string
   description: string
-  own: boolean
-  private: boolean
+  /** The person can change it and share it. */
+  owned: boolean
+  /** It comes from Canva, not from the engine. */
+  imported: boolean
+  /** Everybody can use it. */
+  public: boolean
+  carousel: boolean
+  archived: boolean
+  sharedWith: number
 }
 
 export async function request(token: string, path: string, init: RequestInit = {}): Promise<Response> {

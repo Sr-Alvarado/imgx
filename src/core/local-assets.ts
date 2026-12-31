@@ -85,6 +85,7 @@ export interface TemplateListing {
   title: string
   description: string
   fonts: string[]
+  isCarousel: boolean
 }
 
 export async function listTemplates(assets: Assets, templatesDir = globalTemplatesDir): Promise<TemplateListing[]> {
@@ -93,8 +94,9 @@ export async function listTemplates(assets: Assets, templatesDir = globalTemplat
     .filter(Boolean)
   const templates = await Promise.all(names.map(async (name) => {
     try {
-      const { config } = openTemplate(name, await assets.template(name))
-      return [{ name, title: config.title ?? name, description: config.description, fonts: 'fonts' in config ? config.fonts : [] }]
+      const template = openTemplate(name, await assets.template(name))
+      const { config } = template
+      return [{ name, title: config.title ?? name, description: config.description, fonts: 'fonts' in config ? config.fonts : [], isCarousel: 'slides' in template }]
     } catch {
       return []
     }

@@ -18,7 +18,9 @@ export function Studio() {
 
   const token = async () => (await getToken())!
   const draftId = (name: string) => `${userId}/${name}`
-  const load = async () => setTemplates(await (await request(await token(), '/v1/templates')).json())
+  const send = async (method: string, path = '', body?: object) =>
+    request(await token(), `/v1/templates${path}`, body ? { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { method })
+  const load = async () => setTemplates(await (await send('GET')).json())
 
   useEffect(() => {
     const engines = new EnginePool()
@@ -43,14 +45,33 @@ export function Studio() {
       pool={pool}
       getToken={token}
       onImport={async (name, url, page) => {
-        await request(await token(), '/v1/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, page }) })
+        await send('POST', '', { name, url, page })
         await load()
         location.hash = name
       }}
+      onEdit={async (name, title, description) => {
+        await send('PATCH', `/${name}`, { title, description })
+        await load()
+      }}
+      onArchive={async (name, isArchived) => {
+        await send(isArchived ? 'PUT' : 'DELETE', `/${name}/archive`)
+        await load()
+      }}
       onRemove={async (name) => {
-        await request(await token(), `/v1/templates/${name}`, { method: 'DELETE' })
+        await send('DELETE', `/${name}`)
         await removeDraft(draftId(name)).catch(() => undefined)
         await load()
+      }}
+      sharing={{
+        list: async name => (await send('GET', `/${name}/shares`)).json(),
+        add: async (name, email) => {
+          await send('POST', `/${name}/shares`, { email })
+          await load()
+        },
+        remove: async (name, user) => {
+          await send('DELETE', `/${name}/shares/${user}`)
+          await load()
+        },
       }}
     />
   )

@@ -10,7 +10,11 @@ const MESSAGES: Record<string, string> = {
   CANVA_PAGE_NOT_FOUND: 'El diseño no tiene esa página',
   CANVA_UNSUPPORTED: 'El diseño usa algo de Canva que todavía no se puede importar',
   CANVA_DOWNLOAD_FAILED: 'Canva no dejó descargar una imagen o fuente del diseño',
-  INVALID_REQUEST: 'Revisa el nombre (minúsculas, números y guiones) y el enlace de Canva',
+  NOT_OWNER: 'Solo quien creó la plantilla puede hacer eso',
+  PERSON_NOT_FOUND: 'Ese correo no tiene una cuenta aprobada en imgx',
+  SHARED_WITH_YOURSELF: 'Esa plantilla ya es tuya',
+  PERSON_HAS_NAME: 'Esa persona ya tiene otra plantilla con el mismo nombre',
+  INVALID_REQUEST: 'Revisa lo que escribiste',
   UNAUTHORIZED: 'Tu sesión terminó. Vuelve a entrar',
   INTERNAL: 'Falló el servidor. Inténtalo de nuevo',
 }
