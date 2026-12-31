@@ -19,16 +19,8 @@ export async function bootstrap(): Promise<void> {
   const bundledFonts = join(pkgRoot, 'fonts')
 
   if (needsTemplates) {
-    for (const file of ['card.tsx', 'social-post.tsx']) {
-      const from = join(bundledTemplates, file)
-      const to = join(globalTemplatesDir, file)
-      if (await fileExists(from)) await cp(from, to, { recursive: false, force: false })
-    }
-
-    for (const file of ['Inter-Regular.ttf', 'Inter-Bold.ttf']) {
-      const from = join(bundledFonts, file)
-      const to = join(globalFontsDir, file)
-      if (await fileExists(from)) await cp(from, to, { recursive: false, force: false })
+    for (const [from, to] of [[bundledTemplates, globalTemplatesDir], [bundledFonts, globalFontsDir]]) {
+      if (await fileExists(from)) await cp(from, to, { recursive: true, force: false })
     }
   }
 

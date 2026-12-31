@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import { processImages } from '../../src/core/image-processor'
+import { ImageSource } from '../../src/core/image-field'
 
 it.each([
   ['jpeg', 30, 'jpeg', 30],
@@ -18,7 +19,7 @@ it.each([
     const image = `input.${format}`
     await sharp(randomBytes(side * side * 3), { raw: { width: side, height: side, channels: 3 } })
       .toFormat(format).toFile(join(cwd, image))
-    const result = await processImages({ image }, { shape: { image: {} } }, cwd)
+    const result = await processImages({ image: new ImageSource(image) }, cwd)
     const [header, encoded] = String(result.image).split(',')
     expect(header).toBe(`data:image/${expectedFormat};base64`)
     expect(await sharp(Buffer.from(encoded, 'base64')).metadata()).toMatchObject({ format: expectedFormat, width })

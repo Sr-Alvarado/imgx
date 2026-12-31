@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ValidationError } from '../utils/errors.js'
+import { baseType } from '../utils/zod-introspect.js'
 
 function parseSetArgs(setArgs: string[]): Record<string, string> {
   const result: Record<string, string> = {}
@@ -39,7 +40,9 @@ export async function validateData(
   if (overrides && overrides.length > 0) {
     const parsed = parseSetArgs(overrides)
     for (const [key, value] of Object.entries(parsed)) {
-      data[key] = inferType(value)
+      const field = schema.shape[key]
+      const isText = field && ['string', 'enum'].includes(baseType(field).def.type)
+      data[key] = isText ? unescapeString(value) : inferType(value)
     }
   }
 

@@ -1,8 +1,9 @@
+import { image } from 'imgx'
 import { z } from 'zod'
 
 export const schema = z.object({
   title: z.string(),
-  image: z.string(),
+  image: image(),
 })
 
 export const config = {

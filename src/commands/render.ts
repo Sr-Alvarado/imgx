@@ -16,6 +16,7 @@ import { resolvePath } from '../utils/paths.js'
 import { parseJson, readJson } from '../utils/json.js'
 import { StdinEmptyError, StdinTimeoutError } from '../utils/errors.js'
 import { extractFields } from '../utils/zod-introspect.js'
+import { printFields } from '../utils/print-fields.js'
 import { parseSetString } from '../utils/set-parser.js'
 import { OUTPUT_FORMATS, type ImageTemplate, type OutputFormat } from '../types/index.js'
 
@@ -176,7 +177,8 @@ export default defineCommand({
 
       const isCarousel = 'slides' in template
       if (!isCarousel && args.only !== undefined) throw new Error(`--only needs a carousel template and "${templateName}" renders one image`)
-      if (isCarousel && args.fit !== undefined) throw new Error('--fit does not work with carousel templates')
+      const textVariables = isCarousel ? undefined : template.textVariables
+      if (args.fit !== undefined && !textVariables) throw new Error(`--fit needs a Canva template and "${templateName}" is not one`)
       const only = args.only === undefined ? undefined : parseSlideNumbers(args.only)
 
       if (args.helpFields) {
@@ -186,12 +188,7 @@ export default defineCommand({
         } else {
           console.log(`${pc.cyan('Template')}: ${template.config.name}`)
           console.log(`${pc.cyan('Fields')}:`)
-          const maxLen = Math.max(...fields.map(f => f.name.length))
-          for (const f of fields) {
-            const req = f.required ? pc.red('required') : pc.green('optional')
-            const def = f.defaultValue !== null && f.defaultValue !== undefined ? ` (default: ${JSON.stringify(f.defaultValue)})` : ''
-            console.log(`  ${f.name.padEnd(maxLen + 2)}${f.type.padEnd(10)}${req}   ${f.description}${def}`)
-          }
+          printFields(fields)
         }
         return
       }
@@ -214,8 +211,8 @@ export default defineCommand({
       }).values as { set?: string[]; fit?: string[] }
       const setArgs = setValues?.flatMap(parseSetString)
       const fit = fitValues?.flatMap(value => value.split(',')) ?? []
-      const unknownFit = fit.find(variable => !(variable in template.schema.shape))
-      if (unknownFit) throw new Error(`Unknown --fit variable "${unknownFit}": use one of ${Object.keys(template.schema.shape).join(', ')}`)
+      const unknownFit = fit.find(variable => !textVariables!.includes(variable))
+      if (unknownFit) throw new Error(`Unknown --fit variable "${unknownFit}": use one of ${textVariables!.join(', ')}`)
 
       if (!args.batch && !rawData && !setArgs && process.stdin.isTTY) {
         verbose('No data provided, launching interactive mode...')
@@ -227,21 +224,20 @@ export default defineCommand({
       if (!OUTPUT_FORMATS.includes(defaultFormat)) {
         throw new Error(`Unknown format "${defaultFormat}": use one of ${OUTPUT_FORMATS.join(', ')}`)
       }
-      const loadedFonts = new Map<string, Awaited<ReturnType<typeof loadFonts>>>()
+      const fontsDir = resolvePath(cwd, config.fonts)
+      const checkedTemplates = new Set<string>()
 
       const renderImage = async (name: string, template: ImageTemplate, validatedData: Record<string, unknown>, output: string) => {
         const format = args.format
           ? defaultFormat
           : OUTPUT_FORMATS.find(f => output.toLowerCase().endsWith(`.${f}`)) ?? defaultFormat
-        let fonts = loadedFonts.get(name)
-        if (!fonts) {
+        if (!checkedTemplates.has(name)) {
           checkResolution(template.config.width, template.config.height)
-          fonts = await loadFonts(template.config.fonts, resolvePath(cwd, config.fonts))
-          loadedFonts.set(name, fonts)
-          verbose(`Loaded ${fonts.length} font(s)`)
+          checkedTemplates.add(name)
         }
+        const fonts = await loadFonts(template.config.fonts, fontsDir)
 
-        const processedData = await processImages(validatedData, template.schema, cwd)
+        const processedData = await processImages(validatedData, cwd)
         verbose('Images processed')
         const outputPath = resolvePath(cwd, output)
 
@@ -311,10 +307,11 @@ export default defineCommand({
       }
 
       const renderEntry = async (data: Record<string, unknown>, output: string) => {
+        if (!('slides' in template)) await loadFonts(template.config.fonts, fontsDir)
         const validatedData = await validateData(template.schema, data, setArgs)
         verbose('Data validated')
         if (!('slides' in template)) return renderImage(templateName!, template, validatedData, output)
-        for (const slide of await loadSlides(template, validatedData, config.templates, only)) {
+        for (const slide of await loadSlides(template, validatedData, config.templates, fontsDir, only)) {
           await renderImage(slide.name, slide.template, slide.data, slideOutput(output, slide.number))
         }
       }

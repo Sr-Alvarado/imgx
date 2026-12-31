@@ -1,9 +1,10 @@
+import { image as imageField } from 'imgx'
 import { z } from 'zod'
 
 export const schema = z.object({
   title: z.string().describe('Main title'),
   subtitle: z.string().optional().describe('Subtitle below the title'),
-  image: z.string().describe('Image path or URL'),
+  image: imageField().describe('Image path or URL'),
   bgColor: z.string().optional().default('#1a1a2e').describe('Background color hex'),
   textColor: z.string().optional().default('#ffffff').describe('Text color hex'),
 })
@@ -42,6 +43,7 @@ export default function Card({
         backgroundColor: bgColor,
         color: textColor,
         padding: '40px',
+        boxSizing: 'border-box',
       },
       children: [
         {
@@ -57,19 +59,20 @@ export default function Card({
           },
         },
         {
-          type: 'h1',
+          type: 'div',
           props: {
-            style: { fontSize: '48px', marginTop: '20px', fontFamily: 'Inter-Regular' },
+            style: { fontSize: '48px', marginTop: '20px', marginBottom: '20px', fontFamily: 'Inter-Regular' },
             children: title,
           },
         },
         subtitle
           ? {
-              type: 'h2',
+              type: 'div',
               props: {
                 style: {
                   fontSize: '24px',
                   marginTop: '10px',
+                  marginBottom: '20px',
                   opacity: 0.7,
                   fontFamily: 'Inter-Regular',
                 },

@@ -1,35 +1,29 @@
+import { image } from 'imgx'
 import { z } from 'zod'
+import { card, cardConfig, cardFields, cardTheme, isDarkCard } from './lib/card'
 
 export const schema = z.object({
-  avatar: z.string().describe('User avatar URL or path'),
+  avatar: image().describe('User avatar URL or path'),
   name: z.string().describe('User display name'),
   handle: z.string().describe('User handle without @'),
   verified: z.boolean().optional().default(false).describe('Show verified badge'),
   text: z.string().max(300).describe('Tweet text content (max 300 chars)'),
-  mediaImage: z.string().optional().describe('Optional attached media image'),
+  mediaImage: image().optional().describe('Optional attached media image'),
   date: z.string().optional().describe('Timestamp text'),
   replyingTo: z.string().optional().describe('Handle being replied to'),
-  quoteAvatar: z.string().optional().describe('Quoted user avatar'),
+  quoteAvatar: image().optional().describe('Quoted user avatar'),
   quoteName: z.string().optional().describe('Quoted user name'),
   quoteHandle: z.string().optional().describe('Quoted user handle'),
   quoteText: z.string().optional().describe('Quoted tweet text'),
   quoteVerified: z.boolean().optional().default(false).describe('Quoted user verified'),
-  darkMode: z.boolean().optional().default(true).describe('Dark mode'),
-  platformLogo: z.string().describe('Platform logo image URL or path'),
-  watermark: z.string().optional().describe('Watermark image URL or path'),
-  watermarkHeight: z.number().optional().default(64).describe('Watermark height in pixels'),
-  bgColor: z.string().optional().describe('Background color (hex)'),
-  bgGradient: z.string().optional().describe('CSS gradient for background'),
+  platformLogo: image().describe('Platform logo image URL or path'),
+  ...cardFields,
 })
 
 export const config = {
-  width: 900,
-  height: 900,
-  fonts: ['Inter-Regular', 'Inter-Bold'],
+  ...cardConfig,
   name: 'social-post',
   description: 'Twitter/X style post mockup',
-  trim: false,
-  scale: 2,
 }
 
 function lucideIcon(type: string, color: string, size: number = 20) {
@@ -67,9 +61,7 @@ function lucideIcon(type: string, color: string, size: number = 20) {
 
 function theme(dark: boolean) {
   return {
-    cardBg: dark ? '#000000' : '#ffffff',
-    cardBorder: dark ? '#2f3336' : '#e1e8ed',
-    text: dark ? '#e7e9ea' : '#0f1419',
+    ...cardTheme(dark),
     secondary: dark ? '#71767b' : '#536471',
     quoteBg: dark ? '#16181c' : '#f7f9f9',
     quoteBorder: dark ? '#2f3336' : '#cfd9de',
@@ -198,13 +190,14 @@ function QuoteBox({
       children: [
         AvatarRow({ avatar, name, handle, verified, dark, compact: true }),
         {
-          type: 'p',
+          type: 'div',
           props: {
             style: {
               fontSize: '16px',
               fontFamily: 'Inter-Regular',
               color: t.text,
               marginTop: '8px',
+              marginBottom: '16px',
               lineHeight: 1.4,
             },
             children: text,
@@ -215,62 +208,25 @@ function QuoteBox({
   }
 }
 
-export default function SocialPost({
-  avatar,
-  name,
-  handle,
-  verified,
-  text,
-  mediaImage,
-  date,
-  replyingTo,
-  quoteAvatar,
-  quoteName,
-  quoteHandle,
-  quoteText,
-  quoteVerified,
-  darkMode,
-  platformLogo,
-  watermark,
-  watermarkHeight,
-  bgColor,
-  bgGradient,
-}: {
-  avatar: string
-  name: string
-  handle: string
-  verified: boolean
-  text: string
-  mediaImage?: string
-  date?: string
-  replyingTo?: string
-  quoteAvatar?: string
-  quoteName?: string
-  quoteHandle?: string
-  quoteText?: string
-  quoteVerified: boolean
-  darkMode: boolean
-  platformLogo: string
-  watermark?: string
-  watermarkHeight?: number
-  bgColor?: string
-  bgGradient?: string
-}) {
-  const t = theme(darkMode)
-  const background = bgGradient
-    ? { backgroundImage: bgGradient }
-    : { backgroundColor: bgColor ?? (darkMode ? '#0f172a' : '#f1f5f9') }
+export default async function SocialPost(data: Record<string, any>) {
+  const {
+    avatar, name, handle, verified, text, mediaImage, date, replyingTo,
+    quoteAvatar, quoteName, quoteHandle, quoteText, quoteVerified, platformLogo,
+  } = data
+  const dark = await isDarkCard(data)
+  const t = theme(dark)
 
   const cardChildren: any[] = []
 
   if (replyingTo) {
     cardChildren.push({
-      type: 'p',
+      type: 'div',
       props: {
         style: {
           fontSize: '14px',
           fontFamily: 'Inter-Regular',
           color: t.secondary,
+          marginTop: '16px',
           marginBottom: '8px',
         },
         children: `Replying to @${replyingTo}`,
@@ -287,7 +243,7 @@ export default function SocialPost({
         alignItems: 'center',
       },
       children: [
-        AvatarRow({ avatar, name, handle, verified, dark: darkMode }),
+        AvatarRow({ avatar, name, handle, verified, dark }),
         {
           type: 'img',
           props: {
@@ -304,7 +260,7 @@ export default function SocialPost({
   })
 
   cardChildren.push({
-    type: 'p',
+    type: 'div',
     props: {
       style: {
         fontSize: '23.5px',
@@ -312,6 +268,7 @@ export default function SocialPost({
         color: t.text,
         lineHeight: 1.4,
         marginTop: '14px',
+        marginBottom: '16px',
         wordBreak: 'break-word',
         whiteSpace: 'pre-line',
       },
@@ -355,7 +312,7 @@ export default function SocialPost({
         handle: quoteHandle,
         verified: quoteVerified,
         text: quoteText,
-        dark: darkMode,
+        dark,
       }),
     )
   }
@@ -401,66 +358,5 @@ export default function SocialPost({
     },
   })
 
-  const rootChildren: any[] = [
-    {
-      type: 'div',
-      props: {
-        style: {
-          display: 'flex',
-          flexDirection: 'column',
-          width: '100%',
-          maxWidth: '94%',
-          margin: '24px',
-          backgroundColor: t.cardBg,
-          borderRadius: '24px',
-          border: `1px solid ${t.cardBorder}`,
-          padding: '32px',
-        },
-        children: cardChildren,
-      },
-    },
-  ]
-
-  if (watermark) {
-    rootChildren.push({
-      type: 'div',
-      props: {
-        style: {
-          position: 'absolute',
-          display: 'flex',
-          top: '32px',
-          right: '32px',
-        },
-        children: [
-          {
-            type: 'img',
-            props: {
-              src: watermark,
-              style: {
-                height: `${watermarkHeight}px`,
-                opacity: 0.7,
-              },
-            },
-          },
-        ],
-      },
-    })
-  }
-
-  return {
-    type: 'div',
-    props: {
-      style: {
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '100%',
-        height: '100%',
-        ...background,
-        fontFamily: 'Inter-Regular',
-      },
-      children: rootChildren,
-    },
-  }
+  return card(data, dark, cardChildren, { padding: 32 })
 }

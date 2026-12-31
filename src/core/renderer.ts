@@ -1,14 +1,14 @@
 import satori from 'satori'
 import { Resvg } from '@resvg/resvg-js'
 import sharp from 'sharp'
-import type { FontDefinition, OutputFormat } from '../types/index.js'
+import type { FontDefinition, ImageTemplate, OutputFormat } from '../types/index.js'
 import { inlineSvgImages } from './svg-inline.js'
 import { svgToPdf } from './pdf-output.js'
 import { fitText } from './text-fit.js'
 import { warning } from '../utils/logger.js'
 
 interface RenderInput {
-  Component: (props: Record<string, any>) => any
+  Component: ImageTemplate['Component']
   data: Record<string, unknown>
   width: number
   height: number
@@ -28,7 +28,8 @@ export async function render(input: RenderInput): Promise<Buffer> {
     weight: f.weight ?? 400,
     style: f.style ?? 'normal',
   }))
-  const element = input.fit.length ? await fitText(Component(data), input.fit, satoriFonts) : Component(data)
+  const tree = await Component(data)
+  const element = input.fit.length ? await fitText(tree, input.fit, satoriFonts) : tree
 
   const svg = await satori(element, {
     width,

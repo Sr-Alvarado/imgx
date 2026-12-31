@@ -15,11 +15,14 @@ export interface ImageTemplate {
   schema: import('zod').ZodObject<any>
   config: TemplateConfig
   Component: (props: Record<string, any>) => any
+  textVariables?: string[]
 }
 
 export interface Slide {
   template: string
   data: Record<string, unknown>
+  shared?: Record<string, unknown>
+  vars?: Record<string, unknown>
 }
 
 /** Turns one data object into several images, each drawn by another template. */

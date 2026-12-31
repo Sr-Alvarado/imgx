@@ -1,20 +1,16 @@
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
 import { fileExists, resolvePath } from '../utils/paths.js'
 import { ImageNotFoundError, ImageCorruptError } from '../utils/errors.js'
 import { warning } from '../utils/logger.js'
+import { ImageSource } from './image-field.js'
 import { isPdf, pdfToSvg } from './pdf-input.js'
+import { globalBackgroundsDir } from './xdg.js'
 
 const MAX_SIZE_BYTES = 10 * 1024 * 1024
 const SUPPORTED_FORMATS = ['jpg', 'jpeg', 'png', 'svg']
 const CONVERT_FORMATS = ['bmp', 'tiff', 'tif', 'webp', 'gif']
-
-function isImageField(fieldName: string): boolean {
-  const imageKeywords = ['image', 'img', 'photo', 'avatar', 'logo', 'icon', 'banner', 'thumbnail', 'watermark']
-  return imageKeywords.some(kw => fieldName.toLowerCase().includes(kw))
-}
 
 function getMimeType(format: string): string {
   const map: Record<string, string> = {
@@ -42,27 +38,15 @@ async function fetchImage(url: string): Promise<Buffer> {
   }
 }
 
-async function processSingleImage(
-  value: string,
-  cwd: string,
-  fieldName = '',
-): Promise<string> {
+async function processSingleImage(value: string, cwd: string): Promise<string> {
   let buffer: Buffer
 
   if (isUrl(value)) {
     buffer = await fetchImage(value)
   } else {
     let fullPath = resolvePath(cwd, value)
-    const isBackgroundField = ['bgimage', 'backgroundimage'].includes(fieldName.toLowerCase())
-
-    if (!(await fileExists(fullPath)) && isBackgroundField) {
-      const backgroundPath = join(homedir(), '.config', 'imgx', 'backgrounds', value)
-      if (await fileExists(backgroundPath)) fullPath = backgroundPath
-    }
-
-    if (!(await fileExists(fullPath))) {
-      throw new ImageNotFoundError(value)
-    }
+    if (!(await fileExists(fullPath))) fullPath = resolvePath(globalBackgroundsDir, value)
+    if (!(await fileExists(fullPath))) throw new ImageNotFoundError(value)
     buffer = await readFile(fullPath)
   }
 
@@ -97,37 +81,11 @@ async function processSingleImage(
   return `data:${mime};base64,${base64}`
 }
 
-export async function processImages(
-  data: Record<string, unknown>,
-  schema: any,
-  cwd: string,
-): Promise<Record<string, unknown>> {
-  const result = { ...data }
-  const shape = schema.shape ?? {}
-
-  for (const [key, _zodType] of Object.entries(shape)) {
-    const value = result[key]
-    if (isImageField(key) && typeof value === 'string') {
-      result[key] = await processSingleImage(value, cwd, key)
-    } else if (Array.isArray(value)) {
-      // arrays of objects: process their image fields too (e.g. items[].photo)
-      result[key] = await Promise.all(value.map(entry => processNested(entry, cwd)))
-    } else {
-      // objects: same (e.g. brand.image)
-      result[key] = await processNested(value, cwd)
-    }
-  }
-
-  return result
-}
-
-async function processNested(entry: unknown, cwd: string): Promise<unknown> {
-  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry
-  const out: Record<string, unknown> = { ...(entry as Record<string, unknown>) }
-  for (const [key, value] of Object.entries(out)) {
-    if (isImageField(key) && typeof value === 'string') {
-      out[key] = await processSingleImage(value, cwd, key)
-    }
-  }
-  return out
+export async function processImages(value: any, cwd: string): Promise<any> {
+  if (value instanceof ImageSource) return processSingleImage(value.path, cwd)
+  if (Array.isArray(value)) return Promise.all(value.map(entry => processImages(entry, cwd)))
+  if (!value || typeof value !== 'object') return value
+  return Object.fromEntries(await Promise.all(
+    Object.entries(value).map(async ([key, entry]) => [key, await processImages(entry, cwd)]),
+  ))
 }

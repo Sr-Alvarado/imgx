@@ -5,6 +5,7 @@ import { loadTemplate } from '../core/template-loader.js'
 import { error } from '../utils/logger.js'
 import { resolvePath } from '../utils/paths.js'
 import { extractFields } from '../utils/zod-introspect.js'
+import { printFields } from '../utils/print-fields.js'
 
 export default defineCommand({
   meta: {
@@ -52,12 +53,7 @@ export default defineCommand({
         }
         console.log('')
         console.log(pc.cyan('Fields:'))
-        const maxLen = Math.max(...fields.map(f => f.name.length))
-        for (const f of fields) {
-          const req = f.required ? pc.red('required') : pc.green('optional')
-          const def = f.defaultValue !== null && f.defaultValue !== undefined ? ` (default: ${JSON.stringify(f.defaultValue)})` : ''
-          console.log(`  ${f.name.padEnd(maxLen + 2)}${f.type.padEnd(10)}${req}   ${f.description}${def}`)
-        }
+        printFields(fields)
       }
     } catch (err: any) {
       error(err.message)

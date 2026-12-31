@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { VARIABLE_PATTERN } from './canva-text.js'
+import { fillVars } from './fill-vars.js'
+import { image } from './image-field.js'
 import type { ImageTemplate, TemplateConfig } from '../types/index.js'
 
 export const CANVA_TEMPLATE_EXTENSION = '.canva.json'
@@ -12,14 +13,14 @@ export interface CanvaTemplateDocument {
 }
 
 export function canvaTemplate(document: CanvaTemplateDocument): ImageTemplate {
-  const tree = JSON.stringify(document.tree)
+  const sources = Object.fromEntries(Object.entries(document.images).map(([name, { source }]) => [name, source]))
   return {
     config: document.config,
+    textVariables: document.variables,
     schema: z.object({
       ...Object.fromEntries(document.variables.map(name => [name, z.string().describe('Canva text variable')])),
-      ...Object.fromEntries(Object.entries(document.images).map(([name, image]) => [name, z.string().optional().describe(image.description)])),
+      ...Object.fromEntries(Object.entries(document.images).map(([name, { description }]) => [name, image().optional().describe(description)])),
     }).strict(),
-    Component: data => JSON.parse(tree.replace(VARIABLE_PATTERN, (_, name: string) =>
-      JSON.stringify(data[name] ?? document.images[name].source).slice(1, -1))),
+    Component: data => fillVars(document.tree, { ...sources, ...data }),
   }
 }

@@ -109,9 +109,56 @@ export function slides({ title, points }: Record<string, any>) {
 
 - `config` only needs `name` and `description`: size and fonts come from each slide's template.
 - Each slide's data is validated with the schema of its own template, before anything is rendered.
-- Images are processed by each slide, so the carousel passes paths and URLs as they are.
+- Images are processed by each slide, so the carousel declares them with `z.string()` and passes paths and URLs as they are.
+- A slide can also return `shared` and `vars`:
+  - `shared`: fields for every slide; each one receives only those its template accepts.
+  - `vars`: values for `{{name}}` inside its texts. The slide's own fields can be used too; an unknown name is an error. A field that its template completes later declares it: `.meta({ vars: ['count'] })`.
+- Every carousel accepts `slides` in its data, to change single slides: `"slides": { "4": { "cta": "Other text →", "note": null } }`. `null` hides a field (or removes it, when its template does not accept `null`).
 - The output path gets the slide number: `-o post.png` writes `post-1.png`, `post-2.png`…
-- `--only 2,4` renders just those slides. `--fit` is not available.
+- `--only 2,4` renders just those slides.
+
+## Engine Tools (`imgx`)
+
+Templates import these from `'imgx'` instead of writing their own version:
+
+| Tool | Use |
+|------|-----|
+| `el(type, style, children?, extra?)` | Builds an element; `extra` holds other props, such as `src` |
+| `image()` | Schema field for an image |
+| `measure(text, { font, size, spacing? })` | Width of a text in pixels |
+| `countLines(text, { font, size, width, spacing? })` | Lines a text takes in that width |
+| `clampText(text, maxLines, { font, size, width, spacing? })` | Cuts a text with `…` to fit |
+| `fillVars(value, vars)` | Replaces `{{name}}` in texts, arrays and objects |
+| `hhmm(message)`, `toMin(time)` | Schema field for `"HH:MM"`, and its minutes |
+| `hm(minutes)`, `workedMin(events)` | `"2 h 06"`, and the minutes of `{ start, end }` events without counting overlaps twice |
+| `contrastColor(hex)` | Black or white, whichever reads better on that color |
+| `await imageColor(image, width, height, area)` | Average color of an area of a background image |
+| `await recolor(image, color)` | The image in a single color, keeping its transparency |
+
+- The fonts of `config.fonts` are loaded before validation, so `superRefine` can measure texts and reject data that does not fit.
+- The component can be `async`.
+
+## Shared Blocks (`templates/lib`)
+
+Pieces with a look of their own live in `~/.config/imgx/templates/lib`:
+
+- `poster.ts`: 4:5 posters. Spread `posterFields` and `posterConfig`, and return `poster(data, [...])` with only the content of the template. `hero` draws the headline and `personNode` the person and the call to action.
+- `list-poster.ts`: posters with a headline and a list that shrinks to fit.
+- `card.ts`: light or dark card over a background. Spread `cardFields` and `cardConfig`, and return `card(data, dark, children, style)`.
+- `watermark.ts`, `brand.ts`, `source.ts`, `footer.ts`, `backdrop.ts`, `list.ts`, `theme.ts`: the parts they are made of.
+
+### Standard Field Names
+
+| Topic | Fields |
+|-------|--------|
+| Texts | `kicker`, `pager`, `lead`, `total`, `caption`, `note`, `cta` |
+| Person | `name`, `role`, `photo`, `photoFilter` |
+| Lists | `items: [{ title, detail }]` |
+| Sources | `source` (list), `sourceLabel` |
+| Footer signature | `brand: { label, image }` |
+| Corner mark | `watermark: { image, height, color }`; without `color`, black or white depending on the background; `null` keeps the image's colors |
+| Background | `bgColor`, `bgGradient`, `bgImage`, `bgFilter` |
+| Colors | `textColor`, `accentColor`, `trackColor`, `barColor` |
 
 ## Schema (Zod)
 
@@ -128,13 +175,16 @@ Use `z.object({})` with `.strict()` to define fields. Types available:
 
 ### Image Fields
 
-Fields with these keywords are auto-detected as images and processed (downloaded/converted to base64 data URIs):
-`avatar`, `logo`, `image`, `img`, `photo`, `icon`, `banner`, `thumbnail`, `watermark`
+Declare them with `image()`, at any depth of the schema:
 
 ```tsx
-avatar: z.string(),          // URL or local path
-watermark: z.string().optional(),
+import { image } from 'imgx'
+
+avatar: image(),             // URL or local path
+photo: image().optional(),
 ```
+
+A default path uses `.prefault('file.png')` instead of `.default()`.
 
 The CLI pipeline handles everything: download URLs, read local files, resize if >10MB, convert to base64. The template receives a `data:image/...;base64,...` string. Just use `{ src: data.avatar }`.
 
@@ -148,10 +198,10 @@ Reusable background images live in:
 ~/.config/imgx/backgrounds/
 ```
 
-For fields named `bgImage` or `backgroundImage`, relative filenames are resolved from this folder when they are not found relative to the current working directory:
+Any image field finds them by filename when the path does not exist relative to the current working directory:
 
 ```tsx
-bgImage: z.string().optional(), // "studio-dark.jpg" or an absolute path/URL
+bgImage: image().optional(), // "studio-dark.jpg" or an absolute path/URL
 ```
 
 ## Config Object
@@ -396,11 +446,11 @@ loadConfig(cwd) → finds .imgxrc or uses ~/.config/imgx/ defaults
   ↓
 loadTemplate(name) → jiti imports ~/.config/imgx/templates/{name}.tsx
   ↓
+loadFonts(config.fonts) → reads .ttf files
+  ↓
 validateData(schema, data, setArgs) → zod strict parse
   ↓
-processImages(data) → detects image fields, fetches/converts to base64
-  ↓
-loadFonts(config.fonts) → reads .ttf files
+processImages(data) → fetches the image() fields and converts them to base64
   ↓
 render({ Component, data, width, height, fonts, format })
   ↓
@@ -428,7 +478,7 @@ writeOutput(buffer, path)
 | Unexpected spacing or bold | `h1`–`h6`, `p`, `ul` keep browser margins and weights | Use `div`/`span` with explicit styles |
 | Text looks extra bold | `fontWeight` synthesizes bold on a bold font | Choose the weight with `fontFamily` only |
 | Text newlines not showing | Whitespace collapsed by default | Add `whiteSpace: 'pre-line'` |
-| Image not rendering | Field name doesn't contain image keyword | Use `avatar`, `logo`, `image`, etc. |
+| `Image source must be an absolute URL` | The field is `z.string()` | Declare it with `image()` |
 | Font not found | Name doesn't match .ttf file | Check `~/.config/imgx/fonts/` |
 | Gradient not showing | Wrong CSS property | Use `backgroundImage`, not `background` |
 | Element positioned wrong | Missing relative parent | Parent needs `position: 'relative'` |
@@ -445,7 +495,7 @@ writeOutput(buffer, path)
 imgx validate my-template --data test.json
 ```
 
-Checks schema, config, and component exports.
+Checks the exports and the data, including whether the texts fit.
 
 ### Show template fields
 

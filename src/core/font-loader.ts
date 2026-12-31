@@ -7,37 +7,24 @@ import type { FontDefinition } from '../types/index.js'
 
 const pkgRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const EMBEDDED_FONTS_DIR = join(pkgRoot, 'fonts')
+const DEFAULT_FONT = 'Inter-Regular'
 
-export async function loadFonts(
-  fontNames: string[],
-  customDir: string,
-): Promise<FontDefinition[]> {
-  const fonts: FontDefinition[] = []
+const loadedFonts = new Map<string, FontDefinition>()
 
-  for (const name of fontNames) {
-    const fileName = name.endsWith('.ttf') ? name : `${name}.ttf`
+export const loadedFont = (name: string) => loadedFonts.get(name)!
 
-    const customPath = join(customDir, fileName)
-    if (await fileExists(customPath)) {
-      const data = await readFile(customPath)
-      fonts.push({ name, data: data.buffer })
-      continue
-    }
-
-    const embeddedPath = join(EMBEDDED_FONTS_DIR, fileName)
-    if (await fileExists(embeddedPath)) {
-      const data = await readFile(embeddedPath)
-      fonts.push({ name, data: data.buffer })
-      continue
-    }
-
-    throw new FontNotFoundError(name)
+async function loadFont(name: string, customDir: string): Promise<FontDefinition> {
+  const fileName = name.endsWith('.ttf') ? name : `${name}.ttf`
+  for (const path of [join(customDir, fileName), join(EMBEDDED_FONTS_DIR, fileName)]) {
+    if (await fileExists(path)) return { name, data: (await readFile(path)).buffer as ArrayBuffer }
   }
+  throw new FontNotFoundError(name)
+}
 
-  if (fonts.length === 0) {
-    const data = await readFile(join(EMBEDDED_FONTS_DIR, 'Inter-Regular.ttf'))
-    fonts.push({ name: 'Inter-Regular', data: data.buffer })
+export async function loadFonts(fontNames: string[], customDir: string): Promise<FontDefinition[]> {
+  const names = fontNames.length ? fontNames : [DEFAULT_FONT]
+  for (const name of names) {
+    if (!loadedFonts.has(name)) loadedFonts.set(name, await loadFont(name, customDir))
   }
-
-  return fonts
+  return names.map(loadedFont)
 }
