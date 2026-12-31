@@ -13,12 +13,13 @@ import { parseSlideNumbers } from '../core/carousel.js'
 import { fetchCanvaDesign } from '../core/canva-design.js'
 import { importCanvaPage } from '../core/canva-import.js'
 import { describeTemplate } from '../core/describe-template.js'
+import { DEFAULT_FONT } from '../core/fonts.js'
 import { drawableImage } from '../core/image-processor.js'
 import { listTemplates, localAssets, onlyBackgrounds } from '../core/local-assets.js'
 import { isPdf, pdfToSvg } from '../core/pdf-input.js'
 import { openTemplate } from '../core/template.js'
 import { OUTPUT_FORMATS } from '../types/index.js'
-import { CanvaPageNotFoundError } from '../utils/errors.js'
+import { CanvaPageNotFoundError, FontNotFoundError, TemplateNotFoundError } from '../utils/errors.js'
 import { requestFailure, type Failure } from './failure.js'
 import { allowOnlyPublicNetwork } from './public-network.js'
 import { templateStore } from './template-store.js'
@@ -32,7 +33,7 @@ const CONTENT_TYPES = { png: 'image/png', svg: 'image/svg+xml', jpg: 'image/jpeg
 
 const IMAGE_HEADERS = { 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff' }
 
-const env = z.object({ PORT: z.coerce.number().default(3000), CLERK_SECRET_KEY: z.string().min(1), TURSO_DATABASE_URL: z.string().min(1), TURSO_AUTH_TOKEN: z.string().min(1), WEB_ORIGIN: z.url() }).parse(process.env)
+const env = z.object({ PORT: z.coerce.number().default(3000), CLERK_SECRET_KEY: z.string().min(1), TURSO_DATABASE_URL: z.string().min(1), TURSO_AUTH_TOKEN: z.string().min(1), WEB_ORIGIN: z.url(), ADMIN_ID: z.string().min(1), PUBLIC_TEMPLATES: z.string().transform(names => names.split(',')) }).parse(process.env)
 const query = z.object({
   format: z.enum(OUTPUT_FORMATS).default('png'),
   slides: z.string().transform(parseSlideNumbers).optional(),
@@ -98,8 +99,18 @@ const authenticate = bearerAuth({
   invalidToken: unauthorized,
 })
 
-async function templateSource(owner: string, name: string) {
+const isPublic = (name: string) => env.PUBLIC_TEMPLATES.includes(name)
+const canUse = (owner: string, name: string) => owner === env.ADMIN_ID || isPublic(name)
+const sharedTemplates = async (owner: string) => (await listTemplates(assets)).filter(({ name }) => canUse(owner, name))
+
+async function ownDocument(owner: string, name: string) {
   const document = await store.find(owner, name)
+  if (!document && !canUse(owner, name)) throw new TemplateNotFoundError(name, 'the public templates')
+  return document
+}
+
+async function templateSource(owner: string, name: string) {
+  const document = await ownDocument(owner, name)
   return document ? { document } : assets.template(name)
 }
 
@@ -108,13 +119,15 @@ app.use(logger())
 app.get('/health', c => c.json({ ok: true }))
 app.use('/v1/*', cors({ origin: env.WEB_ORIGIN, allowHeaders: ['Authorization', 'Content-Type'], maxAge: 86400 }), authenticate)
 app.get('/v1/templates', async (c) => {
-  const [own, shared] = await Promise.all([store.list(c.get('owner')), listTemplates(assets)])
-  return c.json([...own.map(template => ({ ...template, own: true })), ...shared.map(template => ({ ...template, own: false }))])
+  const [own, shared] = await Promise.all([store.list(c.get('owner')), sharedTemplates(c.get('owner'))])
+  return c.json([...own.map(template => ({ ...template, title: template.name, own: true, private: true })),
+    ...shared.map(({ fonts: _, ...template }) => ({ ...template, own: false, private: !isPublic(template.name) })),
+  ])
 })
 app.post('/v1/templates', async (c) => {
   const { name, url, page } = await readJson(c, canvaImport)
   const taken = failure(409, 'TEMPLATE_EXISTS', `There is already a template called "${name}"`)
-  if ((await listTemplates(assets)).some(template => template.name === name)) throw taken
+  if ((await sharedTemplates(c.get('owner'))).some(template => template.name === name)) throw taken
   const design = await fetchCanvaDesign(url)
   if (!design.pages[page - 1]) throw new CanvaPageNotFoundError(String(page), design.pages.length)
   const document = await importCanvaPage(design, page - 1, name)
@@ -130,7 +143,11 @@ app.delete('/v1/templates/:name{[\\w-]+}', async (c) => {
   if (!await store.remove(c.get('owner'), c.req.param('name'))) throw failure(404, 'TEMPLATE_NOT_FOUND', 'You have no template with that name')
   return c.body(null, 204)
 })
-app.get('/v1/fonts/:name{[\\w-]+}', async c => c.body(await assets.font(c.req.param('name')), 200, { 'Content-Type': 'font/ttf', 'Cache-Control': 'private, max-age=86400' }))
+app.get('/v1/fonts/:name{[\\w-]+}', async (c) => {
+  const name = c.req.param('name')
+  if (name !== DEFAULT_FONT && !(await sharedTemplates(c.get('owner'))).some(({ fonts }) => fonts.includes(name))) throw new FontNotFoundError(name)
+  return c.body(await assets.font(name), 200, { 'Content-Type': 'font/ttf', 'Cache-Control': 'private, max-age=86400' })
+})
 app.get('/v1/images', async (c) => {
   const { bytes, mimeType } = await drawableImage(parse(imageQuery, c.req.query()).source, assets)
   return c.body(new Uint8Array(bytes), 200, { ...IMAGE_HEADERS, 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=3600' })
@@ -146,7 +163,7 @@ app.post(
     const { format, slides, fit } = parse(query, c.req.query())
     const data = await readJson(c, body)
     const name = c.req.param('name')
-    const document = await store.find(c.get('owner'), name)
+    const document = await ownDocument(c.get('owner'), name)
     const images: RenderedImage[] | Failure = await pool.run({ name, document, data, format, only: slides, fit } satisfies RenderTask)
     if ('error' in images) return c.json({ error: images.error }, images.status)
     const contentType = CONTENT_TYPES[format]

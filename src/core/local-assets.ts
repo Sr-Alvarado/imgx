@@ -46,9 +46,11 @@ export function localAssets(imageFiles: (path: string) => string[], templatesDir
 
   async function readTemplate(name: string): Promise<TemplateSource> {
     const file = resolve(templatesDir, `${name}.tsx`)
-    if (await fileExists(file)) return { code: await compile(file) }
+    const exampleFile = resolve(templatesDir, `${name}.example.json`)
+    const example = await fileExists(exampleFile) ? JSON.parse(await readFile(exampleFile, 'utf8')) : undefined
+    if (await fileExists(file)) return { code: await compile(file), example }
     const canvaFile = resolve(templatesDir, `${name}${CANVA_TEMPLATE_EXTENSION}`)
-    if (await fileExists(canvaFile)) return { document: JSON.parse(await readFile(canvaFile, 'utf8')) }
+    if (await fileExists(canvaFile)) return { document: JSON.parse(await readFile(canvaFile, 'utf8')), example }
     throw new TemplateNotFoundError(name, templatesDir)
   }
 
@@ -78,13 +80,21 @@ export function localAssets(imageFiles: (path: string) => string[], templatesDir
 
 const pdfAsSvg = async (bytes: Uint8Array<ArrayBuffer>, path: string) => isPdf(bytes) ? pdfToSvg(bytes, path.slice(0, 200)) : bytes
 
-export async function listTemplates(assets: Assets, templatesDir = globalTemplatesDir): Promise<Array<{ name: string; description: string }>> {
+export interface TemplateListing {
+  name: string
+  title: string
+  description: string
+  fonts: string[]
+}
+
+export async function listTemplates(assets: Assets, templatesDir = globalTemplatesDir): Promise<TemplateListing[]> {
   const names = (await readdir(templatesDir))
     .map(file => ['.tsx', CANVA_TEMPLATE_EXTENSION].flatMap(extension => file.endsWith(extension) ? file.slice(0, -extension.length) : [])[0])
     .filter(Boolean)
   const templates = await Promise.all(names.map(async (name) => {
     try {
-      return [{ name, description: openTemplate(name, await assets.template(name)).config.description }]
+      const { config } = openTemplate(name, await assets.template(name))
+      return [{ name, title: config.title ?? name, description: config.description, fonts: 'fonts' in config ? config.fonts : [] }]
     } catch {
       return []
     }

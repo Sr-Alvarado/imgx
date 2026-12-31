@@ -12,8 +12,10 @@ export class ApiError extends Error {
 
 export interface TemplateSummary {
   name: string
+  title: string
   description: string
   own: boolean
+  private: boolean
 }
 
 export async function request(token: string, path: string, init: RequestInit = {}): Promise<Response> {

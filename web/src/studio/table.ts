@@ -1,7 +1,13 @@
 import Papa from 'papaparse'
 import type { Row, Table } from './data'
 
-export const columnName = (text: string) => text.trim().replace(/[^\p{L}\p{N}_]+/gu, '_').replace(/^_+|_+$/g, '')
+export interface Sheet {
+  header: string[]
+  lines: string[][]
+}
+
+/** Accents, capitals and signs do not count when a column looks for its field. */
+export const comparable = (text: string) => text.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
 
 /** Excel saves CSV files in the Windows encoding, not in UTF-8. */
 async function readText(file: File): Promise<string> {
@@ -13,18 +19,12 @@ async function readText(file: File): Promise<string> {
   }
 }
 
-function toTable([header = [], ...body]: string[][]): Table {
-  const columns: string[] = []
-  for (const [index, text] of header.entries()) {
-    const name = columnName(text) || `columna_${index + 1}`
-    columns.push(columns.includes(name) ? `${name}_${index + 1}` : name)
-  }
-  return { columns, rows: body.map(cells => Object.fromEntries(columns.map((column, index) => [column, cells[index] ?? '']))) }
-}
-
 const parse = (text: string, delimiter = '') => Papa.parse<string[]>(text, { delimiter, skipEmptyLines: 'greedy' }).data
 
-export const readCsv = async (file: File): Promise<Table> => toTable(parse(await readText(file)))
+export async function readCsv(file: File): Promise<Sheet> {
+  const [header = [], ...lines] = parse(await readText(file))
+  return { header, lines }
+}
 
 export const toCsv = ({ columns, rows }: Table) => new Blob(['\uFEFF', Papa.unparse({ fields: columns, data: rows.map(row => columns.map(column => row[column])) })], { type: 'text/csv' })
 

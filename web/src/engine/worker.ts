@@ -2,7 +2,9 @@ import { expose, transfer } from 'comlink'
 import { z } from 'zod'
 import { es } from 'zod/locales'
 import type { Assets, TemplateSource } from '../../../src/core/assets'
+import { loadFonts } from '../../../src/core/fonts'
 import { drawImage, planImages, prepareImages } from '../../../src/core/pipeline'
+import { validateData } from '../../../src/core/schema-validator'
 import { loadTemplate } from '../../../src/core/template'
 import type { OutputFormat } from '../../../src/types'
 import { request, type ApiFailure } from '../api'
@@ -18,7 +20,10 @@ export interface TemplateDetails {
   isCarousel: boolean
   textVariables: string[]
   schema: FieldSchema
+  example: Record<string, unknown>
 }
+
+export type FieldProblem = NonNullable<ApiFailure['fields']>[number]
 
 export type Answer<Result> = { result: Result } | { failure: ApiFailure }
 
@@ -52,37 +57,60 @@ const jobAssets = ({ token, files }: Job): Assets => ({
 
 const valueAt = (data: any, path: string) => path.split('.').reduce((value, key) => value?.[key], data)
 
+const fieldProblems = (err: any, data: unknown): FieldProblem[] | undefined => err.errors?.map(({ path, message }: FieldProblem) =>
+  ({ path, message: valueAt(data, path) === undefined ? 'Falta este campo' : message }))
+
 const answering = <Input extends unknown[], Result>(task: (...input: Input) => Promise<Result>, data: (...input: Input) => unknown = () => undefined) =>
   async (...input: Input): Promise<Answer<Result>> => {
     try {
       return { result: await task(...input) }
     } catch (err: any) {
-      const fields = err.errors?.map(({ path, message }: { path: string; message: string }) =>
-        ({ path, message: valueAt(data(...input), path) === undefined ? 'Falta este campo' : message }))
-      return { failure: { code: err.code ?? 'INVALID_INPUT', message: err.message, fields } }
+      return { failure: { code: err.code ?? 'INVALID_INPUT', message: err.message, fields: fieldProblems(err, data(...input)) } }
     }
   }
 
+async function describe(job: Job): Promise<TemplateDetails> {
+  const assets = jobAssets(job)
+  const template = await loadTemplate(job.template, assets)
+  const { example } = await assets.template(job.template)
+  const textVariables = 'slides' in template ? [] : template.textVariables ?? []
+  return {
+    isCarousel: 'slides' in template,
+    textVariables,
+    example: example ?? Object.fromEntries(textVariables.map(name => [name, name])),
+    schema: z.toJSONSchema(template.schema, { io: 'input', unrepresentable: 'any' }) as FieldSchema,
+  }
+}
+
+async function draw(job: Job, data: Record<string, unknown>, format: OutputFormat, fit: string[], slide?: number): Promise<Uint8Array<ArrayBuffer>> {
+  const options = { assets: jobAssets(job), fit, only: slide === undefined ? undefined : [slide] }
+  const { value: image } = await prepareImages(job.template, await loadTemplate(job.template, options.assets), data, options).next()
+  const bytes = new Uint8Array(await drawImage(image!, format, options))
+  return transfer(bytes, [bytes.buffer])
+}
+
 const engine = {
-  describe: answering(async (job: Job): Promise<TemplateDetails> => {
-    const template = await loadTemplate(job.template, jobAssets(job))
-    return {
-      isCarousel: 'slides' in template,
-      textVariables: 'slides' in template ? [] : template.textVariables ?? [],
-      schema: z.toJSONSchema(template.schema, { io: 'input', unrepresentable: 'any' }) as FieldSchema,
-    }
+  describe: answering(describe),
+  cover: answering(async (job: Job) => draw(job, (await describe(job)).example, 'svg', [])),
+  check: answering(async (job: Job, rows: Array<Record<string, unknown>>): Promise<FieldProblem[][]> => {
+    const assets = jobAssets(job)
+    const template = await loadTemplate(job.template, assets)
+    if (!('slides' in template)) await loadFonts(template, assets)
+    return rows.map((data) => {
+      try {
+        validateData(template.schema, data)
+        return []
+      } catch (err) {
+        return fieldProblems(err, data) ?? [{ path: '', message: (err as Error).message }]
+      }
+    })
   }),
   slides: answering(async (job: Job, data: Record<string, unknown>): Promise<number[]> => {
     const assets = jobAssets(job)
     const images = await planImages(job.template, await loadTemplate(job.template, assets), data, { assets })
     return images.map(({ number }) => number!)
   }, (_, data) => data),
-  draw: answering(async (job: Job, data: Record<string, unknown>, format: OutputFormat, fit: string[], slide?: number): Promise<Uint8Array<ArrayBuffer>> => {
-    const options = { assets: jobAssets(job), fit, only: slide === undefined ? undefined : [slide] }
-    const { value: image } = await prepareImages(job.template, await loadTemplate(job.template, options.assets), data, options).next()
-    const bytes = new Uint8Array(await drawImage(image!, format, options))
-    return transfer(bytes, [bytes.buffer])
-  }, (_, data) => data),
+  draw: answering(draw, (_, data) => data),
 }
 
 export type Engine = typeof engine

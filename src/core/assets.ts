@@ -1,6 +1,7 @@
 import type { CanvaTemplateDocument } from './canva-template.js'
 
-export type TemplateSource = { code: string } | { document: CanvaTemplateDocument }
+/** The example fills the template in previews. */
+export type TemplateSource = ({ code: string } | { document: CanvaTemplateDocument }) & { example?: Record<string, unknown> }
 
 /** Where the engine reads what it draws. Images arrive ready to decode: a PDF is already an SVG. */
 export interface Assets {

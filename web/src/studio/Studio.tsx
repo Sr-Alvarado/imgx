@@ -1,42 +1,54 @@
 import { useAuth } from '@clerk/react'
 import { useEffect, useState } from 'react'
 import { request, type TemplateSummary } from '../api'
-import { Editor } from './Editor'
-import { Templates } from './Templates'
+import { EnginePool } from '../engine/pool'
+import { Gallery } from './Gallery'
+import { Workspace } from './Workspace'
+import './studio.css'
+
+const templateInAddress = () => location.hash.slice(1)
 
 export function Studio() {
   const { getToken } = useAuth()
+  const [pool, setPool] = useState<EnginePool>()
   const [templates, setTemplates] = useState<TemplateSummary[]>()
   const [hasFailed, setHasFailed] = useState(false)
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState(templateInAddress)
 
   const token = async () => (await getToken())!
   const load = async () => setTemplates(await (await request(await token(), '/v1/templates')).json())
 
-  useEffect(() => { load().catch(() => setHasFailed(true)) }, [])
+  useEffect(() => {
+    const engines = new EnginePool()
+    const select = () => { setSelected(templateInAddress()); scrollTo(0, 0) }
+    setPool(engines)
+    load().catch(() => setHasFailed(true))
+    addEventListener('hashchange', select)
+    return () => {
+      engines.close()
+      removeEventListener('hashchange', select)
+    }
+  }, [])
 
   if (hasFailed) return <main><strong className="error" role="alert">No se pudieron cargar las plantillas. Recarga la página.</strong></main>
-  if (!templates) return <main><p role="status">Cargando las plantillas…</p></main>
+  if (!templates || !pool) return <main><p role="status">Cargando las plantillas…</p></main>
+
+  const template = templates.find(({ name }) => name === selected)
+  if (template) return <Workspace key={template.name} template={template} pool={pool} getToken={token} />
   return (
-    <main className="studio">
-      <Templates
-        templates={templates}
-        selected={selected}
-        onSelect={setSelected}
-        onImport={async (name, url, page) => {
-          await request(await token(), '/v1/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, page }) })
-          await load()
-          setSelected(name)
-        }}
-        onRemove={async (name) => {
-          await request(await token(), `/v1/templates/${name}`, { method: 'DELETE' })
-          if (selected === name) setSelected(undefined)
-          await load()
-        }}
-      />
-      {selected
-        ? <Editor key={selected} template={selected} getToken={token} />
-        : <div className="editor"><h1>Elige una plantilla</h1><p>Llena sus campos, o carga una tabla para crear muchas imágenes con datos distintos. Se generan en tu equipo.</p></div>}
-    </main>
+    <Gallery
+      templates={templates}
+      pool={pool}
+      getToken={token}
+      onImport={async (name, url, page) => {
+        await request(await token(), '/v1/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, url, page }) })
+        await load()
+        location.hash = name
+      }}
+      onRemove={async (name) => {
+        await request(await token(), `/v1/templates/${name}`, { method: 'DELETE' })
+        await load()
+      }}
+    />
   )
 }

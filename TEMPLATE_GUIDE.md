@@ -117,6 +117,13 @@ export function slides({ title, points }: Record<string, any>) {
 - The output path gets the slide number: `-o post.png` writes `post-1.png`, `post-2.png`…
 - `--only 2,4` renders just those slides.
 
+## Names and Example for the Web
+
+- `config.title` is the name people read; without it, the web shows `config.name`.
+- A field takes its label from `.meta({ title: 'Frase', description: 'Texto principal' })`. In a list of options, `labels: { dark: 'Oscuro' }` names each one.
+- `my-template.example.json`, beside the template, holds complete data. The web draws it as the cover and as the preview while the fields are empty. Its images live in `backgrounds/`.
+- The API shows a template only to the administrator (`ADMIN_ID`) unless its name is in `PUBLIC_TEMPLATES`.
+
 ## Engine Tools (`imgx`)
 
 Templates import these from `'imgx'` instead of writing their own version:

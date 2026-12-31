@@ -1,12 +1,11 @@
-import { VARIABLE_PATTERN } from '../../../src/core/fill-vars'
-
 export interface FieldSchema {
   type?: 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null'
   format?: string
+  title?: string
+  labels?: Record<string, string>
   description?: string
   default?: unknown
   enum?: string[]
-  vars?: string[]
   properties?: Record<string, FieldSchema>
   required?: string[]
   items?: FieldSchema | false
@@ -83,16 +82,23 @@ export function buildData(schema: FieldSchema, form: FormObject): Record<string,
     .filter(([, value]) => value !== undefined))
 }
 
-export const variable = (column: string) => `{{${column}}}`
+export const isLeaf = (field: FieldSchema) => !['object', 'list', 'tuple'].includes(fieldKind(unwrap(field).schema))
 
-export const usedVariables = (value: unknown) => [...new Set([...JSON.stringify(value).matchAll(VARIABLE_PATTERN)].map(match => match[1]))]
+/** Turns ready data, such as the example of a template, into what the form holds. */
+export function toForm(field: FieldSchema, value: any): FormValue {
+  if (value == null) return value
+  const { schema } = unwrap(field)
+  const kind = fieldKind(schema)
+  if (kind === 'object') return Object.fromEntries(Object.entries(schema.properties!).map(([name, child]) => [name, toForm(child, value[name])]))
+  if (kind === 'list') return value.map((entry: unknown) => toForm(schema.items as FieldSchema, entry))
+  if (kind === 'tuple') return value.map((entry: unknown, index: number) => toForm(schema.prefixItems![index], entry))
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
 
-/** Puts the row's cells in the texts; a name that is not a column belongs to the template and stays. */
-export function fillRow<Value>(value: Value, row: Row): Value {
-  const fill = (entry: any): any => {
-    if (Array.isArray(entry)) return entry.map(fill)
-    if (entry && typeof entry === 'object') return Object.fromEntries(Object.entries(entry).map(([key, child]) => [key, fill(child)]))
-    return typeof entry === 'string' ? entry.replace(VARIABLE_PATTERN, (match, name: string) => row[name] ?? match) : entry
-  }
-  return fill(value)
+export const isEmpty = (value: FormValue): boolean =>
+  value === undefined || value === '' || (value !== null && typeof value === 'object' && Object.values(value).every(isEmpty))
+
+export function labelOf(name: string, { title }: FieldSchema): string {
+  const words = name.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase()
+  return title ?? words.charAt(0).toUpperCase() + words.slice(1)
 }

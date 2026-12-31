@@ -6,6 +6,7 @@ export interface TemplateConfig {
   height: number
   fonts: string[]
   name: string
+  title?: string
   description: string
   trim?: boolean
   scale?: number
@@ -29,7 +30,7 @@ export interface Slide {
 /** Turns one data object into several images, each drawn by another template. */
 export interface CarouselTemplate {
   schema: import('zod').ZodObject<any>
-  config: Pick<TemplateConfig, 'name' | 'description'>
+  config: Pick<TemplateConfig, 'name' | 'title' | 'description'>
   slides: (data: Record<string, any>) => Slide[]
 }
 

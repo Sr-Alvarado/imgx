@@ -20,7 +20,7 @@ export function canvaTemplate(document: CanvaTemplateDocument): ImageTemplate {
     textVariables: document.variables,
     fonts: Object.entries(document.fonts).map(([name, file]) => ({ name, data: Uint8Array.fromBase64(file).buffer })),
     schema: z.object({
-      ...Object.fromEntries(document.variables.map(name => [name, z.string().describe('Canva text variable')])),
+      ...Object.fromEntries(document.variables.map(name => [name, z.string()])),
       ...Object.fromEntries(Object.entries(document.images).map(([name, { description }]) => [name, image().optional().describe(description)])),
     }).strict(),
     Component: data => fillVars(document.tree, { ...sources, ...data }),
