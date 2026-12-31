@@ -154,14 +154,12 @@ async function render(user: string, task: Omit<RenderTask, 'document'>): Promise
 
 const posts = await postStore(database)
 const cipher = createCipher(env.ENCRYPTION_KEY)
-const isAllowed = async (user: string) => (await clerk.users.getUser(user)).publicMetadata.instagram === true
-const posting = await startPosting({ store: posts, publisher: zernio, cipher, isAllowed })
+const posting = await startPosting({ store: posts, publisher: zernio, cipher })
 const routes = postingRoutes({
   store: posts,
   publisher: zernio,
   posting,
   cipher,
-  isAllowed,
   apiOrigin: env.API_ORIGIN,
   settingsPage: `${env.WEB_ORIGIN}/configuracion`,
   async drawPost(user, name, data, fit) {

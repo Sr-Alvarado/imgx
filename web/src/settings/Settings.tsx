@@ -1,4 +1,4 @@
-import { useAuth, useUser } from '@clerk/react'
+import { useAuth } from '@clerk/react'
 import { useEffect, useState } from 'react'
 import { publishing, type PublisherState } from '../publishing'
 import { useAttempt } from '../studio/Dialog'
@@ -6,16 +6,13 @@ import './settings.css'
 
 export function Settings() {
   const { getToken } = useAuth()
-  const { user } = useUser()
   const [api] = useState(() => publishing(getToken))
   const [publisher, setPublisher] = useState<PublisherState>()
   const [isChangingKey, setIsChangingKey] = useState(false)
   const { isBusy, error, attempt } = useAttempt()
-  const isAllowed = user!.publicMetadata.instagram === true
   const load = async () => setPublisher(await api.publisher())
 
   useEffect(() => {
-    if (!isAllowed) return
     const answer = new URLSearchParams(location.search)
     history.replaceState(null, '', location.pathname)
     attempt(async () => {
@@ -25,18 +22,6 @@ export function Settings() {
       if (answer.has('error')) throw new Error('INSTAGRAM_LOGIN')
     }, { INSTAGRAM_LOGIN: 'Instagram no se conectó. La cuenta tiene que ser Business o Creator' })
   }, [])
-
-  if (!isAllowed) {
-    const isRequested = user!.unsafeMetadata.instagram === 'requested'
-    return (
-      <section className="setting">
-        <h2>Publicar en Instagram</h2>
-        <p>{isRequested ? 'Solicitud enviada. Cuando la aprobemos, aquí podrás conectar tu cuenta.' : 'Publica y programa tus imágenes desde imgx. Necesitas que aprobemos tu cuenta.'}</p>
-        {!isRequested && <button type="button" disabled={isBusy} onClick={() => attempt(async () => { await user!.updateMetadata({ unsafeMetadata: { instagram: 'requested' } }) })}>Pedir permiso</button>}
-        {error && <strong className="error" role="alert">{error}</strong>}
-      </section>
-    )
-  }
 
   const asksKey = isChangingKey || (publisher ? !publisher.hasKey : error !== undefined)
   return (

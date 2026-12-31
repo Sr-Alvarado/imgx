@@ -23,7 +23,7 @@ import { PrivateKeys } from '../Session'
     <h2>Publicar en Instagram</h2>
     <PostExample />
     <p>
-      Necesitas el permiso y tu cuenta conectada en <a href="/configuracion">Configuración</a>. Sin <code>scheduledFor</code> sale al momento,
+      Necesitas tu cuenta conectada en <a href="/configuracion">Configuración</a>. Sin <code>scheduledFor</code> sale al momento,
       y con <code>"kind": "story"</code> va como historia. <code>GET /v1/posts</code> dice cómo va cada uno.
       Usa un <code>Idempotency-Key</code> distinto para cada post: si repites la misma llamada en 24 horas, no se publica dos veces.
     </p>

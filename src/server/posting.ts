@@ -11,10 +11,9 @@ interface PostingOptions {
   store: PostStore
   publisher: Publisher
   cipher: Cipher
-  isAllowed: (user: string) => Promise<boolean>
 }
 
-export async function startPosting({ store, publisher, cipher, isAllowed }: PostingOptions) {
+export async function startPosting({ store, publisher, cipher }: PostingOptions) {
   const changes = new EventEmitter().setMaxListeners(0)
 
   const finish = async (user: string, outcome: Outcome) => {
@@ -23,8 +22,7 @@ export async function startPosting({ store, publisher, cipher, isAllowed }: Post
   }
 
   const deliver = async (user: string, post: string, scheduledFor: string, content: PostContent) => {
-    const [allowed, saved] = await Promise.all([isAllowed(user), store.publisher(user)])
-    if (!allowed) throw new Error('POSTING_NOT_ALLOWED')
+    const saved = await store.publisher(user)
     if (!saved?.account) throw new Error('ACCOUNT_MISSING')
     await publisher.publish(cipher.decrypt(saved.key), { post, attempt: `${post}-${Date.parse(scheduledFor)}`, account: saved.account, content, images: await store.images(post) })
   }

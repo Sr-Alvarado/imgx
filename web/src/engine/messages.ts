@@ -14,7 +14,6 @@ const MESSAGES: Record<string, string> = {
   PERSON_NOT_FOUND: 'Ese correo no tiene una cuenta aprobada en imgx',
   SHARED_WITH_YOURSELF: 'Esa plantilla ya es tuya',
   PERSON_HAS_NAME: 'Esa persona ya tiene otra plantilla con el mismo nombre',
-  POSTING_NOT_ALLOWED: 'Tu cuenta no tiene permiso para publicar en Instagram',
   PUBLISHER_MISSING: 'Guarda tu clave de Zernio en Configuración',
   PUBLISHER_KEY_INVALID: 'Zernio no acepta esa clave',
   PUBLISHER_FAILED: 'Zernio respondió con un error',

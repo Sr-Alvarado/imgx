@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { Hono, type Context } from 'hono'
 import { resolver } from 'hono-openapi'
-import { createMiddleware } from 'hono/factory'
 import { streamSSE } from 'hono/streaming'
 import sharp from 'sharp'
 import { z } from 'zod'
@@ -17,7 +16,6 @@ interface RouteOptions {
   publisher: Publisher
   posting: Awaited<ReturnType<typeof startPosting>>
   cipher: Cipher
-  isAllowed: (user: string) => Promise<boolean>
   drawPost: (user: string, template: string, data: Record<string, unknown>, fit: string[]) => Promise<Uint8Array[]>
   apiOrigin: string
   settingsPage: string
@@ -77,7 +75,7 @@ async function readUpload(c: Context) {
   return { post, fingerprint: fingerprintOf(post, images), draw: async () => images }
 }
 
-export function postingRoutes({ store, publisher, posting, cipher, isAllowed, drawPost, apiOrigin, settingsPage }: RouteOptions) {
+export function postingRoutes({ store, publisher, posting, cipher, drawPost, apiOrigin, settingsPage }: RouteOptions) {
   const callbackOf = (user: string) => `${apiOrigin}/webhooks/${user}`
   const connected = async (user: string): Promise<StoredPublisher> => {
     const saved = await store.publisher(user)
@@ -94,10 +92,6 @@ export function postingRoutes({ store, publisher, posting, cipher, isAllowed, dr
     if (earlier.fingerprint !== fingerprint) throw failure(422, 'IDEMPOTENCY_KEY_REUSED', 'That Idempotency-Key was already used for a different post')
     return { id: earlier.id, scheduledFor: earlier.scheduledFor }
   }
-  const requireAccess = createMiddleware<Env>(async (c, next) => {
-    if (!await isAllowed(c.get('owner'))) throw failure(403, 'POSTING_NOT_ALLOWED', 'Your account cannot publish on Instagram')
-    await next()
-  })
 
   const webhooks = new Hono().post('/:user', async (c) => {
     const user = c.req.param('user')
@@ -113,7 +107,7 @@ export function postingRoutes({ store, publisher, posting, cipher, isAllowed, dr
     return c.body(null, 204)
   })
 
-  const publishers = new Hono<Env>().use(requireAccess)
+  const publishers = new Hono<Env>()
     .get('/', operation({ tag: 'Publishing service', summary: 'See your publishing service', answer: json(publisherState) }), async (c) => {
       const saved = await store.publisher(c.get('owner'))
       if (!saved) return c.json({ hasKey: false, accounts: [], account: null })
@@ -145,7 +139,7 @@ export function postingRoutes({ store, publisher, posting, cipher, isAllowed, dr
       return c.body(null, 204)
     })
 
-  const posts = new Hono<Env>().use(requireAccess)
+  const posts = new Hono<Env>()
     .get('/', operation({ tag: 'Posts', summary: 'List your posts', answer: json(z.array(listedPost)) }), async c => c.json(await store.list(c.get('owner'))))
     .get('/events', operation({ tag: 'Posts', summary: 'Be told when a post changes', description: 'Server-Sent Events: each one means that the list changed.', answer: { 'text/event-stream': { schema: resolver(z.string()) } } }), c => streamSSE(c, stream => new Promise((resolve) => {
       const user = c.get('owner')
