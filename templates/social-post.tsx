@@ -40,7 +40,7 @@ const MARGIN = 44
 const PADDING = 48
 const GAP = 32
 const CONTENT_WIDTH = config.width - 2 * (MARGIN + PADDING)
-const TEXT_SIZE = { min: 20, readable: 36, max: 80 }
+const TEXT_SIZE = { min: 20, readable: 36, max: 56 }
 const MEDIA_HEIGHT = { min: 200, comfortable: 480 }
 const REPLY = { fontSize: 28, lineHeight: 1.3, marginBottom: 20 }
 const PROFILE = { avatar: 96, name: 36, handle: 28 }
@@ -107,6 +107,6 @@ export default async function SocialPost(data: Record<string, any>) {
   ].filter(Boolean)
 
   return card({ ...data, cardOpacity: Math.max(data.cardOpacity, MIN_OPACITY) }, dark, children, {
-    width: config.width - 2 * MARGIN, margin: `${top}px ${MARGIN}px ${MARGIN}px`, maxHeight: cardHeight, padding: PADDING, borderRadius: 32,
+    width: config.width - 2 * MARGIN, margin: `${top}px ${MARGIN}px ${MARGIN}px`, maxHeight: cardHeight, padding: PADDING, borderRadius: 32, textWrap: 'balance',
   }, config, MARGIN)
 }
