@@ -9,6 +9,7 @@
   "dependencies": {
     "@clerk/localizations": "^4.30.0",
     "@clerk/react": "^6.22.4",
+    "@fontsource-variable/archivo": "^6.0.1",
     "client-zip": "^2.6.0",
     "comlink": "^4.4.2",
     "papaparse": "^5.7.2",

@@ -1,7 +1,7 @@
 import { Show, SignInButton, UserButton } from '@clerk/react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Account } from './Account'
-import { Welcome } from './Welcome'
+import { Home } from './home/Home'
 
 const Studio = lazy(async () => ({ default: (await import('./studio/Studio')).Studio }))
 const API_PAGE = '#api'
@@ -27,7 +27,7 @@ export function App() {
     <>
       <header>
         <a href="#">imgx</a>
-        <Show when="signed-out"><SignInButton><button type="button">Entrar</button></SignInButton></Show>
+        <Show when="signed-out"><SignInButton><button type="button" className="quiet">Entrar</button></SignInButton></Show>
         <Show when="signed-in">
           <nav aria-label="Secciones">
             <a href="#" aria-current={page !== API_PAGE ? 'page' : undefined}>Generar</a>
@@ -36,7 +36,7 @@ export function App() {
           </nav>
         </Show>
       </header>
-      <Show when="signed-out"><Welcome /></Show>
+      <Show when="signed-out"><Home /></Show>
       <Show when="signed-in"><Pages page={page} /></Show>
     </>
   )
