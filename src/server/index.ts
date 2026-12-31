@@ -5,6 +5,7 @@ import { Hono, type Context } from 'hono'
 import { bearerAuth } from 'hono/bearer-auth'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
+import { resolver } from 'hono-openapi'
 import { logger } from 'hono/logger'
 import { Piscina } from 'piscina'
 import { z } from 'zod'
@@ -22,7 +23,8 @@ import { OUTPUT_FORMATS } from '../types/index.js'
 import { CanvaPageNotFoundError, FontNotFoundError, TemplateNotFoundError } from '../utils/errors.js'
 import { createCipher } from './cipher.js'
 import { openDatabase } from './database.js'
-import { requestFailure, type Failure } from './failure.js'
+import { problem, requestFailure, type Failure } from './failure.js'
+import { file, json, openApi, operation } from './openapi.js'
 import { postStore } from './post-store.js'
 import { startPosting } from './posting.js'
 import { postingRoutes } from './posting-routes.js'
@@ -53,6 +55,19 @@ const canvaImport = z.object({
 const templateDetails = z.object({ title: z.string().trim().min(1).max(80), description: z.string().trim().max(200) }).strict()
 const shareWith = z.object({ email: z.email().toLowerCase() }).strict()
 
+const templateSummary = z.object({ name: z.string(), title: z.string().optional(), description: z.string(), owned: z.boolean(), imported: z.boolean(), public: z.boolean(), carousel: z.boolean(), archived: z.boolean(), sharedWith: z.int() })
+const templateDescription = z.object({
+  name: z.string(),
+  title: z.string().optional(),
+  description: z.string(),
+  carousel: z.literal(true).optional(),
+  resolution: z.object({ width: z.number(), height: z.number() }).optional(),
+  fonts: z.array(z.string()).optional(),
+  schema: z.record(z.string(), z.unknown()).meta({ description: 'JSON Schema of the data that the template takes' }),
+})
+const share = z.object({ user: z.string(), email: z.email() })
+const carouselImages = z.object({ images: z.array(z.object({ slide: z.int(), contentType: z.string(), base64: z.base64() })) })
+
 allowOnlyPublicNetwork()
 await bootstrap()
 const assets = localAssets(onlyBackgrounds)
@@ -66,7 +81,7 @@ const pool = new Piscina({
   maxThreads: 1,
 })
 
-const unauthorized = { message: { error: { code: 'UNAUTHORIZED', message: 'Send a valid API key: Authorization: Bearer <key>' } } }
+const unauthorized = { message: problem({ status: 401, code: 'UNAUTHORIZED', detail: 'Send a valid API key: Authorization: Bearer <key>' }) }
 const API_KEY_PREFIX = 'ak_'
 const INVALID_KEY_STATUSES = [400, 404, 422]
 
@@ -151,10 +166,19 @@ const routes = postingRoutes({
   settingsPage: `${env.WEB_ORIGIN}/configuracion`,
   async drawPost(user, name, data, fit) {
     const images = await render(user, { name, data, format: 'jpg', fit })
-    if ('error' in images) throw new HTTPException(images.status, { res: Response.json({ error: images.error }, { status: images.status }) })
+    if ('code' in images) throw failure(images.status, images.code, images.detail, images.errors)
     return images.map(({ content }) => content)
   },
 })
+
+function failureOf(err: Error): HTTPException {
+  if (err instanceof HTTPException) return err
+  if (err instanceof PublisherError) return err.status === 401 ? failure(422, 'PUBLISHER_KEY_INVALID', 'The service does not accept that key') : failure(422, 'PUBLISHER_FAILED', err.message)
+  const known = requestFailure(err)
+  if (known) return failure(known.status, known.code, known.detail, known.errors)
+  console.error(err)
+  return failure(500, 'INTERNAL', 'Something failed on the server')
+}
 
 const app = new Hono<Env>()
 app.use(logger())
@@ -163,8 +187,8 @@ app.get('/emojis/:code', cors({ origin: env.WEB_ORIGIN }), async (c) => {
   const svg = await assets.emoji(c.req.param('code'))
   return svg ? c.body(new Uint8Array(svg), 200, { ...IMAGE_HEADERS, 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=31536000, immutable' }) : c.notFound()
 })
-app.use('/v1/*', cors({ origin: env.WEB_ORIGIN, allowHeaders: ['Authorization', 'Content-Type'], maxAge: 86400 }), authenticate)
-app.get('/v1/templates', async (c) => {
+app.use('/v1/*', cors({ origin: env.WEB_ORIGIN, allowHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'], maxAge: 86400 }), authenticate)
+app.get('/v1/templates', operation({ tag: 'Templates', summary: 'List your templates', answer: json(z.array(templateSummary)) }), async (c) => {
   const user = c.get('owner')
   const [stored, library, libraryDetails, archived, people] = await Promise.all([store.list(user), libraryOf(user), store.details(env.ADMIN_ID), store.archived(user), store.shareCounts(user)])
   return c.json([
@@ -172,7 +196,7 @@ app.get('/v1/templates', async (c) => {
     ...library.map(({ fonts: _, isCarousel, ...template }) => ({ ...template, ...libraryDetails.get(template.name), owned: user === env.ADMIN_ID, imported: false, public: isPublic(template.name), carousel: isCarousel })),
   ].map(template => ({ ...template, archived: archived.includes(template.name), sharedWith: template.owned ? people.get(template.name) ?? 0 : 0 })))
 })
-app.post('/v1/templates', async (c) => {
+app.post('/v1/templates', operation({ tag: 'Templates', summary: 'Import a page of a Canva design', body: json(canvaImport), status: 201, answer: json(templateDescription) }), async (c) => {
   const { name, url, page } = await readJson(c, canvaImport)
   const taken = failure(409, 'TEMPLATE_EXISTS', `There is already a template called "${name}"`)
   if (await findAccess(c.get('owner'), name)) throw taken
@@ -182,41 +206,41 @@ app.post('/v1/templates', async (c) => {
   if (!await store.add(c.get('owner'), name, document)) throw taken
   return c.json(describeTemplate(openTemplate(name, { document })), 201)
 })
-app.get('/v1/templates/:name{[\\w-]+}', async (c) => {
+app.get('/v1/templates/:name{[\\w-]+}', operation({ tag: 'Templates', summary: 'See a template and the data it takes', answer: json(templateDescription) }), async (c) => {
   const name = c.req.param('name')
   const { owner, document } = await access(c.get('owner'), name)
   const template = openTemplate(name, document ? { document } : await assets.template(name))
   return c.json({ ...describeTemplate(template), ...(await store.details(owner)).get(name) })
 })
-app.get('/v1/templates/:name{[\\w-]+}/source', async c => c.json(await templateSource(c.get('owner'), c.req.param('name'))))
-app.patch('/v1/templates/:name{[\\w-]+}', async (c) => {
+app.get('/v1/templates/:name{[\\w-]+}/source', operation({ tag: 'Templates', summary: 'Get the source of a template', answer: json(z.record(z.string(), z.unknown())) }), async c => c.json(await templateSource(c.get('owner'), c.req.param('name'))))
+app.patch('/v1/templates/:name{[\\w-]+}', operation({ tag: 'Templates', summary: 'Change the title and description of a template', body: json(templateDetails), status: 204 }), async (c) => {
   const name = c.req.param('name')
   const details = await readJson(c, templateDetails)
   await owned(c.get('owner'), name)
   await store.describe(c.get('owner'), name, details)
   return c.body(null, 204)
 })
-app.delete('/v1/templates/:name{[\\w-]+}', async (c) => {
+app.delete('/v1/templates/:name{[\\w-]+}', operation({ tag: 'Templates', summary: 'Delete a template', status: 204 }), async (c) => {
   const name = c.req.param('name')
   const { document } = await owned(c.get('owner'), name)
   if (!document) throw failure(409, 'TEMPLATE_OF_ENGINE', 'The templates of the engine are removed from their repository')
   await store.remove(c.get('owner'), name)
   return c.body(null, 204)
 })
-app.put('/v1/templates/:name{[\\w-]+}/archive', async (c) => {
+app.put('/v1/templates/:name{[\\w-]+}/archive', operation({ tag: 'Templates', summary: 'Archive a template', status: 204 }), async (c) => {
   await access(c.get('owner'), c.req.param('name'))
   await store.archive(c.get('owner'), c.req.param('name'))
   return c.body(null, 204)
 })
-app.delete('/v1/templates/:name{[\\w-]+}/archive', async (c) => {
+app.delete('/v1/templates/:name{[\\w-]+}/archive', operation({ tag: 'Templates', summary: 'Take a template out of the archive', status: 204 }), async (c) => {
   await store.restore(c.get('owner'), c.req.param('name'))
   return c.body(null, 204)
 })
-app.get('/v1/templates/:name{[\\w-]+}/shares', async (c) => {
+app.get('/v1/templates/:name{[\\w-]+}/shares', operation({ tag: 'Templates', summary: 'List who can use a template', answer: json(z.array(share)) }), async (c) => {
   await owned(c.get('owner'), c.req.param('name'))
   return c.json(await store.shares(c.get('owner'), c.req.param('name')))
 })
-app.post('/v1/templates/:name{[\\w-]+}/shares', async (c) => {
+app.post('/v1/templates/:name{[\\w-]+}/shares', operation({ tag: 'Templates', summary: 'Share a template', body: json(shareWith), status: 201, answer: json(share) }), async (c) => {
   const name = c.req.param('name')
   const { email } = await readJson(c, shareWith)
   const { document } = await owned(c.get('owner'), name)
@@ -229,32 +253,40 @@ app.post('/v1/templates/:name{[\\w-]+}/shares', async (c) => {
   await store.share(c.get('owner'), name, { user: person.id, email })
   return c.json({ user: person.id, email }, 201)
 })
-app.delete('/v1/templates/:name{[\\w-]+}/shares/:user', async (c) => {
+app.delete('/v1/templates/:name{[\\w-]+}/shares/:user', operation({ tag: 'Templates', summary: 'Stop sharing a template', status: 204 }), async (c) => {
   await store.unshare(c.get('owner'), c.req.param('name'), c.req.param('user'))
   return c.body(null, 204)
 })
-app.get('/v1/fonts/:name{[\\w-]+}', async (c) => {
+app.get('/v1/fonts/:name{[\\w-]+}', operation({ tag: 'Templates', summary: 'Get a font', answer: file('font/ttf') }), async (c) => {
   const name = c.req.param('name')
   if (name !== DEFAULT_FONT && !(await libraryOf(c.get('owner'))).some(({ fonts }) => fonts.includes(name))) throw new FontNotFoundError(name)
   return c.body(await assets.font(name), 200, { 'Content-Type': 'font/ttf', 'Cache-Control': 'private, max-age=86400' })
 })
-app.get('/v1/images', async (c) => {
+app.get('/v1/images', operation({ tag: 'Images', summary: 'Get an image ready to draw', query: imageQuery, answer: file('image/*') }), async (c) => {
   const { bytes, mimeType } = await drawableImage(parse(imageQuery, c.req.query()).source, assets)
   return c.body(new Uint8Array(bytes), 200, { ...IMAGE_HEADERS, 'Content-Type': mimeType, 'Cache-Control': 'private, max-age=3600' })
 })
-app.post('/v1/images/pdf', async (c) => {
+app.post('/v1/images/pdf', operation({ tag: 'Images', summary: 'Turn the first page of a PDF into SVG', body: file('application/pdf'), answer: file('image/svg+xml') }), async (c) => {
   const pdf = await c.req.bytes()
   if (!isPdf(pdf)) throw failure(400, 'INVALID_REQUEST', 'The body is not a PDF')
   return c.body(await pdfToSvg(pdf, 'file'), 200, { ...IMAGE_HEADERS, 'Content-Type': 'image/svg+xml' })
 })
 app.post(
   '/v1/render/:name{[\\w-]+}',
+  operation({
+    tag: 'Images',
+    summary: 'Draw a template',
+    description: 'The body is the data of the template: its JSON Schema is in GET /v1/templates/{name}. A carousel answers with JSON.',
+    query,
+    body: json(body),
+    answer: { ...file(...Object.values(CONTENT_TYPES)), ...json(carouselImages) },
+  }),
   async (c) => {
     const { format, slides, fit } = parse(query, c.req.query())
     const data = await readJson(c, body)
     const name = c.req.param('name')
     const images = await render(c.get('owner'), { name, data, format, only: slides, fit })
-    if ('error' in images) return c.json({ error: images.error }, images.status)
+    if ('code' in images) throw failure(images.status, images.code, images.detail, images.errors)
     const contentType = CONTENT_TYPES[format]
     if (images[0].slide === undefined) return c.body(images[0].content, 200, { 'Content-Type': contentType })
     return c.json({
@@ -265,14 +297,12 @@ app.post(
 app.route('/webhooks', routes.webhooks)
 app.route('/v1/publisher', routes.publishers)
 app.route('/v1/posts', routes.posts)
-app.notFound(c => c.json({ error: { code: 'NOT_FOUND', message: 'Unknown address' } }, 404))
-app.onError((err, c) => {
-  if (err instanceof HTTPException) return err.getResponse()
-  if (err instanceof PublisherError) return c.json({ error: err.status === 401 ? { code: 'PUBLISHER_KEY_INVALID', message: 'The service does not accept that key' } : { code: 'PUBLISHER_FAILED', message: err.message } }, 422)
-  const known = requestFailure(err)
-  if (known) return c.json({ error: known.error }, known.status)
-  console.error(err)
-  return c.json({ error: { code: 'INTERNAL', message: 'Something failed on the server' } }, 500)
+app.get('/openapi.json', cors(), openApi(app, env.API_ORIGIN))
+app.notFound(() => { throw failure(404, 'NOT_FOUND', 'Unknown address') })
+app.onError((err) => {
+  const response = failureOf(err).getResponse()
+  response.headers.set('Content-Type', 'application/problem+json')
+  return response
 })
 
 const server = serve({ fetch: app.fetch, port: env.PORT }, ({ port }) => console.log(`imgx API on port ${port}`))

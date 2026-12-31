@@ -36,7 +36,7 @@ export default async function render({ name, document, data, format, only, fit }
   } catch (err: any) {
     const failure = requestFailure(err)
     if (failure) return failure
-    if (err.constructor === Error) return { status: 422, error: { code: 'INVALID_INPUT', message: err.message } }
+    if (err.constructor === Error) return { status: 422, code: 'INVALID_INPUT', detail: err.message }
     throw err
   }
 }

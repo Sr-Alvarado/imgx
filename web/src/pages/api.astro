@@ -11,7 +11,7 @@ import { PrivateKeys } from '../Session'
     <h2>Tu primera imagen</h2>
     <Example />
     <p>
-      <code>GET /v1/templates</code> lista las plantillas y <code>GET /v1/templates/quote-card</code> muestra sus campos.
+      <code>GET /v1/templates</code> lista las plantillas y <code>GET /v1/templates/quote-card</code> muestra sus campos en JSON Schema.
       Añade <code>?format=pdf</code> para cambiar el formato.
     </p>
     <h2>Tus plantillas de Canva</h2>
@@ -25,6 +25,11 @@ import { PrivateKeys } from '../Session'
     <p>
       Necesitas el permiso y tu cuenta conectada en <a href="/configuracion">Configuración</a>. Sin <code>scheduledFor</code> sale al momento,
       y con <code>"kind": "story"</code> va como historia. <code>GET /v1/posts</code> dice cómo va cada uno.
+      Usa un <code>Idempotency-Key</code> distinto para cada post: si repites la misma llamada en 24 horas, no se publica dos veces.
+    </p>
+    <h2>Todas las llamadas</h2>
+    <p>
+      Importa <a href="https://api.imgx.mrchasp.com/openapi.json">openapi.json</a> en Postman, n8n u otra herramienta compatible con OpenAPI.
     </p>
   </main>
 </Page>

@@ -38,6 +38,7 @@ export function PublishStep({ rows, isCarousel, form, onForm, valuesOf, columnTi
   const [images, setImages] = useState<Map<number, BoardImage>>()
   const [failures, setFailures] = useState<Record<number, string>>({})
   const [sent, setSent] = useState<Set<number>>(new Set())
+  const [requestKeys] = useState(() => new Map<string, string>())
   const [isSending, setIsSending] = useState(false)
   const [shown, setShown] = useState({ row: 0, slide: 0 })
 
@@ -81,7 +82,10 @@ export function PublishStep({ rows, isCarousel, form, onForm, valuesOf, columnTi
     let failed = 0
     for (const post of chosen) {
       try {
-        await api.create(contents.get(post)!, form.isScheduled ? new Date(dateFor(post)).toISOString() : undefined, post.rows.flatMap(row => files.get(row)!))
+        const scheduledFor = form.isScheduled ? new Date(dateFor(post)).toISOString() : undefined
+        const request = JSON.stringify([contents.get(post), scheduledFor, post.rows])
+        requestKeys.set(request, requestKeys.get(request) ?? crypto.randomUUID())
+        await api.create(contents.get(post)!, scheduledFor, post.rows.flatMap(row => files.get(row)!), requestKeys.get(request)!)
         setSent(done => new Set([...done, ...post.rows]))
       } catch (err) {
         failed++

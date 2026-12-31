@@ -35,6 +35,6 @@ export async function fetchEmoji(code: string): Promise<Uint8Array | undefined> 
 export async function request(token: string, path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`${API}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
   if (response.ok) return response
-  const { error }: { error: ApiFailure } = await response.json()
-  throw new ApiError(error.code, error.message)
+  const { code, detail }: { code: string; detail: string } = await response.json()
+  throw new ApiError(code, detail)
 }

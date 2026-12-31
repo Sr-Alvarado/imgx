@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   ACCOUNT_MISSING: 'Elige tu cuenta de Instagram en Configuración',
   ACCOUNT_NOT_FOUND: 'Esa cuenta de Instagram ya no está conectada',
   WRONG_IMAGE_COUNT: 'Una historia lleva una imagen y un post, 20 como máximo',
+  IDEMPOTENCY_KEY_REUSED: 'Ese post ya se envió con otro contenido',
   POST_ALREADY_SENT: 'Ese post ya se envió y no se puede cambiar',
   POST_INTERRUPTED: 'El servidor se detuvo mientras lo enviaba. Mira en Instagram si salió antes de repetirlo',
   INVALID_REQUEST: 'Revisa lo que escribiste',

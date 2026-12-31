@@ -36,11 +36,11 @@ export function publishing(getToken: () => Promise<string | null>) {
     chooseAccount: (id: string) => send('/publisher/account', json('PUT', { id })),
     posts: async (): Promise<Post[]> => (await send('/posts')).json(),
     image: async (id: string) => (await send(`/posts/${id}/image`)).blob(),
-    create(content: PostContent, scheduledFor: string | undefined, images: Blob[]) {
+    create(content: PostContent, scheduledFor: string | undefined, images: Blob[], idempotencyKey: string) {
       const form = new FormData()
       form.set('post', JSON.stringify({ ...content, scheduledFor }))
       images.forEach(image => form.append('images', image, 'imagen.jpg'))
-      return send('/posts', { method: 'POST', body: form })
+      return send('/posts', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: form })
     },
     reschedule: (id: string, scheduledFor?: string) => send(`/posts/${id}`, json('PATCH', { scheduledFor })),
     remove: (id: string) => send(`/posts/${id}`, { method: 'DELETE' }),

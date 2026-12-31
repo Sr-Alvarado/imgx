@@ -60,6 +60,7 @@
     "cosmiconfig": "^10.0.1",
     "esbuild": "0.28.2",
     "hono": "^5.0.7",
+    "hono-openapi": "1.7.0",
     "marked": "^18.4.5",
     "pdfkit": "^0.21.0",
     "picocolors": "^1.1.1",

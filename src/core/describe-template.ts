@@ -1,5 +1,8 @@
-import { extractFields } from '../utils/zod-introspect.js'
+import { z } from 'zod'
 import type { Template } from '../types/index.js'
+
+/** What a person can send, as JSON Schema 2020-12. */
+export const inputSchema = ({ schema }: Pick<Template, 'schema'>) => z.toJSONSchema(schema.strict(), { io: 'input', unrepresentable: 'any' })
 
 export function describeTemplate(template: Template) {
   return {
@@ -9,6 +12,6 @@ export function describeTemplate(template: Template) {
       resolution: { width: template.config.width, height: template.config.height },
       fonts: template.config.fonts,
     }),
-    fields: extractFields(template.schema),
+    schema: inputSchema(template),
   }
 }

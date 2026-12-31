@@ -15,6 +15,7 @@ const CANVA_REQUEST = `curl https://api.imgx.mrchasp.com/v1/templates \\
 
 const POST_REQUEST = `curl https://api.imgx.mrchasp.com/v1/posts \\
   -H "Authorization: Bearer TU_CLAVE" \\
+  -H "Idempotency-Key: post-001" \\
   -H "Content-Type: application/json" \\
   -d '{
     "template": "quote-card",

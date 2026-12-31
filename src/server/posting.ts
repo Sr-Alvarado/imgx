@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { createAlarms } from './alarms.js'
 import type { Cipher } from './cipher.js'
-import type { PostStore } from './post-store.js'
+import type { PostStore, RequestKey } from './post-store.js'
 import type { Outcome, PostContent, Publisher } from './publisher.js'
 
 export const STOP = Symbol('stop')
@@ -51,9 +51,9 @@ export async function startPosting({ store, publisher, cipher, isAllowed }: Post
       changes.emit(STOP)
       return alarms.stop()
     },
-    async schedule(user: string, scheduledFor: string, content: PostContent, images: Uint8Array[]): Promise<string> {
+    async schedule(user: string, scheduledFor: string, content: PostContent, images: Uint8Array[], request?: RequestKey): Promise<string> {
       const id = randomUUID()
-      await store.add(user, id, scheduledFor, content, images)
+      await store.add(user, id, scheduledFor, content, images, request)
       alarms.set(id, Date.parse(scheduledFor))
       return id
     },

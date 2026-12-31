@@ -1,14 +1,16 @@
-import type { Database } from './database.js'
+import type { Database, Value } from './database.js'
 import type { Account, Outcome, PostContent } from './publisher.js'
 
 const TABLES = [
   'CREATE TABLE IF NOT EXISTS publishers (user TEXT PRIMARY KEY, key TEXT NOT NULL, secret TEXT NOT NULL, account TEXT, username TEXT)',
   'CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, user TEXT NOT NULL, status TEXT NOT NULL, scheduled_for TEXT NOT NULL, content TEXT NOT NULL, url TEXT, error TEXT)',
   'CREATE INDEX IF NOT EXISTS posts_by_user ON posts (user, scheduled_for)',
+  'CREATE TABLE IF NOT EXISTS post_requests (user TEXT NOT NULL, key TEXT NOT NULL, fingerprint TEXT NOT NULL, post TEXT NOT NULL, scheduled_for TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user, key))',
   'CREATE TABLE IF NOT EXISTS post_images (post TEXT NOT NULL, position INTEGER NOT NULL, image BLOB NOT NULL, PRIMARY KEY (post, position))',
 ]
 
 const LISTED_POSTS = 200
+const REQUEST_LIFE_MS = 24 * 3_600_000
 
 export type PostStatus = 'scheduled' | 'sending' | 'accepted' | 'published' | 'failed'
 
@@ -20,6 +22,12 @@ export interface StoredPost {
   images: number
   url: string | null
   error: string | null
+}
+
+/** Names a request, so that repeating it does not create another post. */
+export interface RequestKey {
+  key: string
+  fingerprint: string
 }
 
 export interface StoredPublisher {
@@ -43,12 +51,18 @@ export async function postStore({ query, change }: Database) {
     },
     removePublisher: async (user: string): Promise<void> => { await query('DELETE FROM publishers WHERE user = ?', user) },
 
-    add: async (user: string, id: string, scheduledFor: string, content: PostContent, images: Uint8Array[]): Promise<void> => {
+    add: async (user: string, id: string, scheduledFor: string, content: PostContent, images: Uint8Array[], request?: RequestKey): Promise<void> => {
       await change(
         ["INSERT INTO posts (id, user, status, scheduled_for, content) VALUES (?, ?, 'scheduled', ?, ?)", id, user, scheduledFor, JSON.stringify(content)],
+        ...request ? [
+          ['DELETE FROM post_requests WHERE created_at < ?', Date.now() - REQUEST_LIFE_MS] as [string, number],
+          ['INSERT INTO post_requests (user, key, fingerprint, post, scheduled_for, created_at) VALUES (?, ?, ?, ?, ?, ?)', user, request.key, request.fingerprint, id, scheduledFor, Date.now()] as [string, ...Value[]],
+        ] : [],
         ...images.map((image, position): [string, string, number, Uint8Array] => ['INSERT INTO post_images (post, position, image) VALUES (?, ?, ?)', id, position, image]),
       )
     },
+    request: async (user: string, key: string): Promise<{ fingerprint: string; id: string; scheduledFor: string } | undefined> =>
+      (await query('SELECT fingerprint, post AS id, scheduled_for AS scheduledFor FROM post_requests WHERE user = ? AND key = ?', user, key))[0],
     list: async (user: string): Promise<StoredPost[]> =>
       (await query(`SELECT id, status, scheduled_for AS scheduledFor, content, url, error, (SELECT COUNT(*) FROM post_images WHERE post = id) AS images
         FROM posts WHERE user = ? ORDER BY scheduled_for DESC LIMIT ${LISTED_POSTS}`, user)).map(post => ({ ...post, content: JSON.parse(post.content) })),

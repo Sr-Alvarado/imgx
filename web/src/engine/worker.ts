@@ -2,6 +2,7 @@ import { expose, transfer } from 'comlink'
 import { z } from 'zod'
 import { es } from 'zod/locales'
 import type { Assets, TemplateSource } from '../../../src/core/assets'
+import { inputSchema } from '../../../src/core/describe-template'
 import { loadFonts } from '../../../src/core/fonts'
 import { drawImage, planImages, prepareImages } from '../../../src/core/pipeline'
 import { validateData } from '../../../src/core/schema-validator'
@@ -79,7 +80,7 @@ async function describe(job: Job): Promise<TemplateDetails> {
     isCarousel: 'slides' in template,
     textVariables,
     example: example ?? Object.fromEntries(textVariables.map(name => [name, name])),
-    schema: z.toJSONSchema(template.schema, { io: 'input', unrepresentable: 'any' }) as FieldSchema,
+    schema: inputSchema(template) as FieldSchema,
   }
 }
 
