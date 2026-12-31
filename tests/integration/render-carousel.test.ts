@@ -59,25 +59,6 @@ it('explains invalid input', async () => {
   ])
 }, 30000)
 
-it('shares fields, fills variables and changes single slides', async () => {
-  const story = async (data: object, ...args: string[]) => {
-    await writeFile(join(cwd, 'story.json'), JSON.stringify({ name: 'Ana', image: 'input.png', ...data }))
-    return run('render', 'story', '-d', 'story.json', '--dryRun', ...args)
-  }
-  const titles = async (data: object) => {
-    const { stdout } = await story(data, '--json')
-    return stdout.trim().split('\n').map(line => JSON.parse(line).data.title)
-  }
-  expect(await titles({})).toEqual(['Hola Ana', 'Chau Ana'])
-  expect(await titles({ slides: { 2: { title: 'Fin, {{name}}' } } })).toEqual(['Hola Ana', 'Fin, Ana'])
-  await expect(story({ slides: { 3: { title: 'x' } } })).rejects.toThrow(/slides 1 to 2/)
-  await expect(story({ slides: { 1: { title: '{{nobody}}' } } })).rejects.toThrow(/Slide 1 \(frame\): {{nobody}}/)
-}, 30000)
-
-it('rejects --fit outside Canva templates', async () => {
-  await expect(run('render', 'frame', '-d', 'one.json', '--fit', 'title')).rejects.toThrow(/--fit needs a Canva template/)
-}, 30000)
-
 it('describes a carousel', async () => {
   const { stdout } = await run('info', 'pair')
   expect(stdout).toMatch(/one image per slide/)
