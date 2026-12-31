@@ -159,6 +159,10 @@ const routes = postingRoutes({
 const app = new Hono<Env>()
 app.use(logger())
 app.get('/health', c => c.json({ ok: true }))
+app.get('/emojis/:code', cors({ origin: env.WEB_ORIGIN }), async (c) => {
+  const svg = await assets.emoji(c.req.param('code'))
+  return svg ? c.body(new Uint8Array(svg), 200, { ...IMAGE_HEADERS, 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=31536000, immutable' }) : c.notFound()
+})
 app.use('/v1/*', cors({ origin: env.WEB_ORIGIN, allowHeaders: ['Authorization', 'Content-Type'], maxAge: 86400 }), authenticate)
 app.get('/v1/templates', async (c) => {
   const user = c.get('owner')

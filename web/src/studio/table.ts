@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import type { Row, Table } from './data'
+import type { FieldKind, Row, Table } from './data'
 
 export interface Sheet {
   header: string[]
@@ -30,7 +30,13 @@ export const toCsv = ({ columns, rows }: Table, titles: string[]) => new Blob(['
 
 export const emptyRow = (columns: string[]): Row => Object.fromEntries(columns.map(column => [column, '']))
 
-export const isSpreadsheet = (text: string) => /[\t\n]/.test(text.trimEnd())
+/** Line breaks belong to a text; only a copied table spreads over several cells. */
+export function isSpreadsheet(clipboard: DataTransfer, kind: FieldKind): boolean {
+  const text = clipboard.getData('text').trimEnd()
+  if (kind !== 'text') return /[\t\n]/.test(text)
+  const html = clipboard.getData('text/html')
+  return html ? /<table/i.test(html) : text.includes('\t')
+}
 
 /** Cells copied from a spreadsheet fill the table from the chosen cell, and add the rows they need. */
 export function pasteCells({ columns, rows }: Table, text: string, rowIndex: number, columnIndex: number): Table {

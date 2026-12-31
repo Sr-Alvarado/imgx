@@ -2,6 +2,7 @@ import opentype, { type Font } from '@shuding/opentype.js'
 import { loadedFont } from './fonts.js'
 
 const SAFETY = 0.99
+const EMOJI = /\p{RGI_Emoji}/gv
 
 export interface TextStyle {
   font: string
@@ -21,7 +22,9 @@ function parsedFont(name: string) {
 }
 
 export function measure(text: string, { font, size, spacing = 0 }: TextStyle): number {
-  return parsedFont(font).getAdvanceWidth(text, size, { kerning: false }) + spacing * [...text].length
+  const letters = text.replace(EMOJI, '')
+  const emojis = text.match(EMOJI)?.length ?? 0
+  return parsedFont(font).getAdvanceWidth(letters, size, { kerning: false }) + size * emojis + spacing * ([...letters].length + emojis)
 }
 
 export function countLines(text: string, style: TextBlock): number {

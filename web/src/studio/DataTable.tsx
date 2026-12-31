@@ -29,7 +29,12 @@ interface DataTableProps {
 
 export function DataTable({ table, fields, example, selected, problems, onChange, onSelect, onFix, extras, onRename, onRemoveColumn, onAddColumn, design, onPack, addImages }: DataTableProps) {
   const [shown, setShown] = useState(PAGE)
+  const [drag, setDrag] = useState<{ from: number; to: number }>()
   const { columns, rows } = table
+  const move = (from: number, to: number) => {
+    onChange({ columns, rows: rows.toSpliced(from, 1).toSpliced(to, 0, rows[from]) })
+    onSelect(to)
+  }
 
   return (
     <>
@@ -60,8 +65,58 @@ export function DataTable({ table, fields, example, selected, problems, onChange
           </thead>
           <tbody>
             {rows.slice(0, shown).map((row, rowIndex) => (
-              <tr key={rowIndex} aria-current={rowIndex === selected || undefined} onFocus={() => onSelect(rowIndex)} onClick={() => onSelect(rowIndex)}>
-                <th scope="row">{rowIndex + 1}</th>
+              <tr
+                key={rowIndex}
+                aria-current={rowIndex === selected || undefined}
+                data-drop={drag?.to === rowIndex && drag.from !== rowIndex ? drag.from < rowIndex ? 'after' : 'before' : undefined}
+                onFocus={() => onSelect(rowIndex)}
+                onClick={() => onSelect(rowIndex)}
+                onDragOver={(event) => {
+                  if (!drag) return
+                  event.preventDefault()
+                  if (drag.to !== rowIndex) setDrag({ ...drag, to: rowIndex })
+                }}
+                onDrop={(event) => {
+                  if (!drag) return
+                  event.preventDefault()
+                  move(drag.from, rowIndex)
+                }}
+              >
+                <th scope="row">
+                  {rows.length > 1
+                    ? (
+                        <>
+                          <input
+                            inputMode="numeric"
+                            aria-label={`Posición de la fila ${rowIndex + 1}`}
+                            title="Escribe otra posición para mover la fila"
+                            defaultValue={rowIndex + 1}
+                            onFocus={event => event.target.select()}
+                            onKeyDown={event => event.key === 'Enter' && event.currentTarget.blur()}
+                            onBlur={(event) => {
+                              const position = Math.min(parseInt(event.target.value), rows.length) - 1
+                              event.target.value = String(rowIndex + 1)
+                              if (position >= 0 && position !== rowIndex) move(rowIndex, position)
+                            }}
+                          />
+                          <span
+                            className="grip"
+                            draggable
+                            title="Arrastra para mover la fila"
+                            onDragStart={(event) => {
+                              event.dataTransfer.setData('application/x-imgx-row', String(rowIndex))
+                              event.dataTransfer.effectAllowed = 'move'
+                              event.dataTransfer.setDragImage(event.currentTarget.closest('tr')!, 0, 0)
+                              setDrag({ from: rowIndex, to: rowIndex })
+                            }}
+                            onDragEnd={() => setDrag(undefined)}
+                          >
+                            ⠿
+                          </span>
+                        </>
+                      )
+                    : rowIndex + 1}
+                </th>
                 {columns.map((column, columnIndex) => {
                   const pack = design[column]
                   const kind = fieldKind(unwrap(fields[column]).schema)
@@ -73,10 +128,9 @@ export function DataTable({ table, fields, example, selected, problems, onChange
                       data-kind={kind}
                       data-error={problem ? '' : undefined}
                       onPaste={(event) => {
-                        const text = event.clipboardData.getData('text')
-                        if (!isSpreadsheet(text)) return
+                        if (!isSpreadsheet(event.clipboardData, kind)) return
                         event.preventDefault()
-                        onChange(pasteCells(table, text, rowIndex, columnIndex))
+                        onChange(pasteCells(table, event.clipboardData.getData('text'), rowIndex, columnIndex))
                       }}
                     >
                       <Control

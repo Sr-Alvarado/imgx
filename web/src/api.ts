@@ -25,8 +25,15 @@ export interface TemplateSummary {
   sharedWith: number
 }
 
+const API = import.meta.env.PUBLIC_API_URL
+
+export async function fetchEmoji(code: string): Promise<Uint8Array | undefined> {
+  const response = await fetch(`${API}/emojis/${code}`)
+  return response.ok ? response.bytes() : undefined
+}
+
 export async function request(token: string, path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${import.meta.env.PUBLIC_API_URL}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
+  const response = await fetch(`${API}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${token}` } })
   if (response.ok) return response
   const { error }: { error: ApiFailure } = await response.json()
   throw new ApiError(error.code, error.message)

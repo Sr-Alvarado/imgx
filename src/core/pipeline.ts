@@ -1,5 +1,6 @@
 import { loadSlides, type LoadedSlide } from './carousel.js'
 import type { Assets } from './assets.js'
+import { missingGlyphs } from './emoji.js'
 import { loadFonts } from './fonts.js'
 import { processImages } from './image-processor.js'
 import { render } from './renderer.js'
@@ -45,5 +46,5 @@ export async function drawImage(
   { assets, fit }: Pick<RenderOptions, 'assets' | 'fit'>,
 ): Promise<Uint8Array> {
   const { Component, config: { width, height, trim, scale } } = template
-  return render({ Component, data, width, height, trim, scale, format, fit, fonts: await loadFonts(template, assets) })
+  return render({ Component, data, width, height, trim, scale, format, fit, fonts: await loadFonts(template, assets), loadAdditionalAsset: missingGlyphs(assets) })
 }

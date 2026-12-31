@@ -7,7 +7,7 @@ import { drawImage, planImages, prepareImages } from '../../../src/core/pipeline
 import { validateData } from '../../../src/core/schema-validator'
 import { loadTemplate } from '../../../src/core/template'
 import type { OutputFormat } from '../../../src/types'
-import { request, type ApiFailure } from '../api'
+import { fetchEmoji, request, type ApiFailure } from '../api'
 import type { FieldSchema } from '../studio/data'
 
 export interface Job {
@@ -44,6 +44,7 @@ const jobAssets = ({ token, files }: Job): Assets => ({
     return source
   },
   font: async name => (await request(token, `/v1/fonts/${name}`)).arrayBuffer(),
+  emoji: fetchEmoji,
   async image(path) {
     const file = files.get(path)
     if (file) {

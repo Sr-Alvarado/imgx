@@ -50,6 +50,7 @@
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "@clerk/backend": "^3.41.0",
+    "@discordapp/twemoji": "^17.0.3",
     "@hono/node-server": "^2.2.0",
     "@resvg/resvg-js": "^2.6.2",
     "@shuding/opentype.js": "1.4.0-beta.0",

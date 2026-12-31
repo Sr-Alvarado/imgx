@@ -6,11 +6,13 @@ import { FontNotFoundError, ImageNotFoundError, TemplateNotFoundError } from '..
 import { fileExists } from '../utils/paths.js'
 import type { Assets, TemplateSource } from './assets.js'
 import { CANVA_TEMPLATE_EXTENSION } from './canva-template.js'
+import { emojiCodeOfFile } from './emoji.js'
 import { isPdf, pdfToSvg } from './pdf-input.js'
 import { openTemplate, TEMPLATE_MODULES } from './template.js'
 import { globalBackgroundsDir, globalFontsDir, globalTemplatesDir } from './xdg.js'
 
 const EMBEDDED_FONTS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fonts')
+const EMOJIS_DIR = join(dirname(fileURLToPath(import.meta.resolve('@discordapp/twemoji/package.json'))), 'dist', 'svg')
 const REMOTE = /^(https?:\/\/|data:)/
 const TIMEOUT_MS = 10000
 
@@ -43,6 +45,7 @@ export function onlyBackgrounds(path: string): string[] {
 
 export function localAssets(imageFiles: (path: string) => string[], templatesDir = globalTemplatesDir, fontsDir = globalFontsDir): Assets {
   const templates = new Map<string, Promise<TemplateSource>>()
+  let emojiFiles: Promise<Map<string, string>> | undefined
 
   async function readTemplate(name: string): Promise<TemplateSource> {
     const file = resolve(templatesDir, `${name}.tsx`)
@@ -67,6 +70,11 @@ export function localAssets(imageFiles: (path: string) => string[], templatesDir
         if (await fileExists(file)) return new Uint8Array(await readFile(file)).buffer
       }
       throw new FontNotFoundError(name)
+    },
+    async emoji(code) {
+      emojiFiles ??= readdir(EMOJIS_DIR).then(files => new Map(files.map(file => [emojiCodeOfFile(file), join(EMOJIS_DIR, file)])))
+      const file = (await emojiFiles).get(code)
+      return file ? readFile(file) : undefined
     },
     async image(path) {
       if (REMOTE.test(path)) return pdfAsSvg(await fetchImage(path), path)

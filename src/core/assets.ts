@@ -7,5 +7,7 @@ export type TemplateSource = ({ code: string } | { document: CanvaTemplateDocume
 export interface Assets {
   template(name: string): Promise<TemplateSource>
   font(name: string): Promise<ArrayBuffer>
+  /** Undefined when nobody has drawn that emoji. */
+  emoji(code: string): Promise<Uint8Array | undefined>
   image(path: string): Promise<Uint8Array<ArrayBuffer>>
 }

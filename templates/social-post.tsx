@@ -1,4 +1,4 @@
-import { image } from 'imgx'
+import { el, image } from 'imgx'
 import { z } from 'zod'
 import { card, cardConfig, cardFields, cardTheme, isDarkCard } from './lib/card'
 
@@ -279,31 +279,9 @@ export default async function SocialPost(data: Record<string, any>) {
   })
 
   if (mediaImage) {
-    cardChildren.push({
-      type: 'div',
-      props: {
-        style: {
-          display: 'flex',
-          marginTop: '14px',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          border: `1px solid ${t.cardBorder}`,
-        },
-        children: [
-          {
-            type: 'img',
-            props: {
-              src: mediaImage,
-              style: {
-                width: '100%',
-                height: '240px',
-                objectFit: 'cover',
-              },
-            },
-          },
-        ],
-      },
-    })
+    cardChildren.push(el('div', { display: 'flex', justifyContent: 'center', flexShrink: 1, minHeight: 0, marginTop: 14 }, [
+      el('img', { maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 16 }, undefined, { src: mediaImage }),
+    ]))
   }
 
   if (quoteText && quoteName && quoteHandle && quoteAvatar) {
@@ -360,5 +338,5 @@ export default async function SocialPost(data: Record<string, any>) {
     },
   })
 
-  return card(data, dark, cardChildren, { padding: 32 })
+  return card(data, dark, cardChildren, { padding: 32, maxHeight: '94%' })
 }
